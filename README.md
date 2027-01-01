@@ -20,9 +20,24 @@
 - **智能体对话舱**：流式回复；支持 DeepSeek / OpenAI / Claude / Kimi / 智谱 / 通义 / SiliconFlow / 本地 Ollama / 自定义接口；消息可复制、引用、编辑、删除（5 秒内可撤回）、重新生成
 - **备份**：导出 JSON 备份（自动剔除 API 密钥），可导入还原
 
+## 仓库结构
+
+```
+source/parts/part-001.txt ... part-013.txt   源码分段（行首带行号）
+build.py                                     拼接脚本：把分段还原成单文件
+```
+
+### 怎么得到单文件 HTML
+
+```bash
+python3 build.py
+```
+
+运行后会在仓库根目录生成 `oc-atelier.html`，用浏览器打开即可。
+
 ## 使用
 
-1. 下载本仓库的 HTML 文件，用浏览器打开
+1. 按上面生成 `oc-atelier.html`，用浏览器打开
 2. 想用 AI 对话：点右上角 ⚙️，选线路、填你自己的 API 密钥
 3. 不想接 API 也能用：其它功能都离线可用
 

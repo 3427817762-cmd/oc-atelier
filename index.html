@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OC Atelier 档案工坊</title>
+<style>body{font-family:-apple-system,sans-serif;padding:24px;color:#333;}</style>
+</head>
+<body>
+<p id="loading">正在加载 OC Atelier 源码…</p>
+<script>
+(async function () {
+  var base = "https://raw.githubusercontent.com/3427817762-cmd/oc-atelier/main/source/parts/";
+  try {
+    var total = 13;
+    var all = "";
+    for (var i = 1; i <= total; i++) {
+      var name = "part-" + String(i).padStart(3, "0") + ".txt";
+      var res = await fetch(base + name);
+      if (!res.ok) throw new Error("下载失败 " + name + " (" + res.status + ")");
+      var txt = await res.text();
+      all += txt.split("\n").map(function (line) {
+        return line.replace(/^\s*\d{1,4}\s\|\s?/, "");
+      }).join("\n") + "\n";
+    }
+    document.open();
+    document.write(all);
+    document.close();
+  } catch (e) {
+    var p = document.getElementById("loading");
+    if (p) p.textContent = "加载失败：" + (e && e.message ? e.message : e);
+  }
+})();
+</script>
+</body>
+</html>

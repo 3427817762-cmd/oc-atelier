@@ -1,0 +1,400 @@
+1601 |       if (!loaded) {
+1602 |         try {
+1603 |           const s = localStorage.getItem('oc_universe_v6');
+1604 |           if (s) loaded = JSON.parse(s);
+1605 |         } catch(e){}
+1606 |       }
+1607 |       if (loaded && loaded.characters?.length > 0) {
+1608 |         universeData = loaded;
+1609 |       }
+1610 |       activeCharacter = universeData.characters.find(c => c.id === universeData.activeId) || universeData.characters[0];
+1611 |       activeChapterId = activeCharacter.story?.chapters?.[0]?.id || 1;
+1612 | 
+1613 |       // 填充表单
+1614 |       document.getElementById('oc-name').value = activeCharacter.name || '';
+1615 |       document.getElementById('oc-quote').value = activeCharacter.quote || '';
+1616 |       document.getElementById('attr-birthday').value = activeCharacter.birthday || '';
+1617 |       document.getElementById('attr-mbti').value = activeCharacter.mbti || '';
+1618 |       document.getElementById('attr-job').value = activeCharacter.job || '';
+1619 |       document.getElementById('attr-habit').value = activeCharacter.habit || '';
+1620 |       document.getElementById('oc-bio').value = activeCharacter.bio || '';
+1621 | 
+1622 |       const promptCfg = activeCharacter.promptConfig || {};
+1623 |       document.getElementById('prompt-role-instruct').value = promptCfg.roleInstruction || '';
+1624 |       document.getElementById('prompt-preset-rules').value = promptCfg.presetRules || '';
+1625 |       document.getElementById('prompt-worldbook').value = promptCfg.worldBook || '';
+1626 | 
+1627 |       renderHomeHero();
+1628 |       renderChaptersUI();
+1629 |     }
+1630 | 
+1631 |     function showToast(text) {
+1632 |       const t = document.getElementById('toast');
+1633 |       t.innerText = text;
+1634 |       t.classList.add('show');
+1635 |       setTimeout(() => t.classList.remove('show'), 2000);
+1636 |     }
+1637 | 
+1638 |     // 番茄钟
+1639 |     let timerInterval = null, timeLeft = 25 * 60, isRunning = false;
+1640 |     function toggleTimer() {
+1641 |       const btn = document.getElementById('timer-start-btn');
+1642 |       if (!isRunning) {
+1643 |         isRunning = true;
+1644 |         btn.innerText = '暂停';
+1645 |         document.getElementById('timer-status').innerText = `✦ ${activeCharacter.name} 静静陪着你...`;
+1646 |         timerInterval = setInterval(() => {
+1647 |           if (timeLeft > 0) {
+1648 |             timeLeft--;
+1649 |             const m = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+1650 |             const s = (timeLeft % 60).toString().padStart(2, '0');
+1651 |             document.getElementById('timer-display').innerText = `${m}:${s}`;
+1652 |           } else {
+1653 |             clearInterval(timerInterval);
+1654 |             isRunning = false;
+1655 |             btn.innerText = '完成！';
+1656 |             showToast('🎉 专注完成！');
+1657 |           }
+1658 |         }, 1000);
+1659 |       } else {
+1660 |         clearInterval(timerInterval);
+1661 |         isRunning = false;
+1662 |         btn.innerText = '继续';
+1663 |         document.getElementById('timer-status').innerText = '已暂停';
+1664 |       }
+1665 |     }
+1666 |     function resetTimer() {
+1667 |       clearInterval(timerInterval);
+1668 |       isRunning = false;
+1669 |       timeLeft = 25 * 60;
+1670 |       document.getElementById('timer-display').innerText = '25:00';
+1671 |       document.getElementById('timer-start-btn').innerText = '开始专注';
+1672 |       document.getElementById('timer-status').innerText = '静候专注 · 准备就绪';
+1673 |     }
+1674 | 
+1675 |     function openExportModal() { document.getElementById('export-modal').style.display = 'flex'; }
+1676 |     function closeExportModal() { document.getElementById('export-modal').style.display = 'none'; }
+1677 |     function exportAsTxt() {
+1678 |       let t = `【OC 档案：${activeCharacter.name}】\n台词：${activeCharacter.quote}\n小传：${activeCharacter.bio}`;
+1679 |       downloadFile(t, `${activeCharacter.name}_档案.txt`, 'text/plain');
+1680 |       closeExportModal();
+1681 |     }
+1682 |     function exportAsWord() {
+1683 |       let h = `<html><body><h1>${activeCharacter.name}</h1><p>${activeCharacter.quote}</p><p>${activeCharacter.bio}</p></body></html>`;
+1684 |       downloadFile(h, `${activeCharacter.name}_档案.doc`, 'application/msword');
+1685 |       closeExportModal();
+1686 |     }
+1687 |     function exportAsJson() {
+1688 |       downloadFile(JSON.stringify(universeData, null, 2), `OC_Universe.json`, 'application/json');
+1689 |       closeExportModal();
+1690 |     }
+1691 |     function downloadFile(content, name, type) {
+1692 |       const a = document.createElement('a');
+1693 |       a.href = URL.createObjectURL(new Blob([content], { type }));
+1694 |       a.download = name;
+1695 |       a.click();
+1696 |     }
+1697 |     function toggleThemeDrawer() { showToast('🎨 壁纸设置已就绪'); }
+1698 | 
+1699 |     // ================= ATELIER V2 增强层 =================
+1700 |     const API_PRESETS = {
+1701 |       deepseek:    { label: 'DeepSeek',                baseUrl: 'https://api.deepseek.com/v1',                        path: '/chat/completions', model: 'deepseek-chat' },
+1702 |       openai:      { label: 'OpenAI',                  baseUrl: 'https://api.openai.com/v1',                          path: '/chat/completions', model: 'gpt-4o-mini' },
+1703 |       anthropic:   { label: 'Claude (Anthropic)',      baseUrl: 'https://api.anthropic.com/v1',                       path: '/messages',         model: 'claude-3-5-sonnet-latest' },
+1704 |       moonshot:    { label: 'Kimi / Moonshot',         baseUrl: 'https://api.moonshot.cn/v1',                         path: '/chat/completions', model: 'moonshot-v1-8k' },
+1705 |       zhipu:       { label: '智谱 GLM',                baseUrl: 'https://open.bigmodel.cn/api/paas/v4',               path: '/chat/completions', model: 'glm-4-flash' },
+1706 |       dashscope:   { label: '通义千问 DashScope',       baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',   path: '/chat/completions', model: 'qwen-plus' },
+1707 |       siliconflow: { label: 'SiliconFlow',             baseUrl: 'https://api.siliconflow.cn/v1',                      path: '/chat/completions', model: 'Qwen/Qwen2.5-7B-Instruct' },
+1708 |       ollama:      { label: '本地 Ollama / LM Studio',  baseUrl: 'http://localhost:11434/v1',                          path: '/chat/completions', model: 'qwen2.5' },
+1709 |       custom:      { label: '自定义接口',               baseUrl: '',                                                   path: '/chat/completions', model: '' }
+1710 |     };
+1711 | 
+1712 |     let pendingDeleteCharId = null;
+1713 |     let streamingAbort = null;
+1714 |     let isStreaming = false;
+1715 | 
+1716 |     // 头像：优先用上传的图，没有图就画字母块（不依赖任何网络请求）
+1717 |     function paintAvatar(img, ch) {
+1718 |       if (!img) return;
+1719 |       var parent = img.parentElement;
+1720 |       var old = parent ? parent.querySelector('.avatar-letter') : null;
+1721 |       if (old) old.remove();
+1722 |       img.style.display = '';
+1723 | 
+1724 |       var src = ch && ch.avatar;
+1725 |       if (!src) {
+1726 |         img.style.display = 'none';
+1727 |         if (!parent) return;
+1728 |         var w = img.offsetWidth || img.clientWidth || 32;
+1729 |         var h = img.offsetHeight || img.clientHeight || 32;
+1730 |         var s = document.createElement('span');
+1731 |         s.className = 'avatar-letter';
+1732 |         s.style.width = w + 'px';
+1733 |         s.style.height = h + 'px';
+1734 |         s.style.fontSize = Math.max(10, Math.round(Math.min(w, h) * 0.42)) + 'px';
+1735 |         s.innerText = String((ch && ch.name) || '?').slice(0, 1);
+1736 |         parent.insertBefore(s, img);
+1737 |         return;
+1738 |       }
+1739 | 
+1740 |       img.onerror = function () {
+1741 |         img.onerror = null;
+1742 |         img.style.display = 'none';
+1743 |         if (!parent || parent.querySelector('.avatar-letter')) return;
+1744 |         var w2 = img.offsetWidth || 32;
+1745 |         var h2 = img.offsetHeight || 32;
+1746 |         var s2 = document.createElement('span');
+1747 |         s2.className = 'avatar-letter';
+1748 |         s2.style.width = w2 + 'px';
+1749 |         s2.style.height = h2 + 'px';
+1750 |         s2.style.fontSize = Math.max(10, Math.round(Math.min(w2, h2) * 0.42)) + 'px';
+1751 |         s2.innerText = String((ch && ch.name) || '?').slice(0, 1);
+1752 |         parent.insertBefore(s2, img);
+1753 |       };
+1754 |       img.src = src;
+1755 |     }
+1756 | 
+1757 |     function avatarFor(ch) {
+1758 |       if (ch && ch.avatar) return ch.avatar;
+1759 |       const n = ((ch && ch.name) || '?').slice(0, 1);
+1760 |       const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" rx="60" fill="#e8e3d9"/><text x="60" y="78" font-size="52" text-anchor="middle" fill="#8a8578" font-family="serif">' + n + '</text></svg>';
+1761 |       return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+1762 |     }
+1763 | 
+1764 |     function ensureCharShape(ch) {
+1765 |       if (!ch) return ch;
+1766 |       if (!Array.isArray(ch.gallery)) ch.gallery = [];
+1767 |       if (!Array.isArray(ch.relations)) ch.relations = [];
+1768 |       if (!Array.isArray(ch.memoryVault)) ch.memoryVault = [];
+1769 |       if (!Array.isArray(ch.chatHistory)) ch.chatHistory = [];
+1770 |       if (!ch.promptConfig) ch.promptConfig = {};
+1771 |       if (!ch.story || !Array.isArray(ch.story.chapters) || ch.story.chapters.length === 0) {
+1772 |         ch.story = { chapters: [{ id: Date.now(), title: '序章', content: '' }] };
+1773 |       }
+1774 |       if (!ch.pomodoro) ch.pomodoro = { date: '', minutes: 0, sessions: 0 };
+1775 |       // 旧版那一大块世界书自动拆成「常驻」条目
+1776 |       if (!Array.isArray(ch.worldbook)) {
+1777 |         ch.worldbook = [];
+1778 |         var legacyWb = (ch.promptConfig && ch.promptConfig.worldBook) || '';
+1779 |         if (String(legacyWb).trim()) {
+1780 |           ch.worldbook.push({ id: Date.now(), title: '世界书背景', content: legacyWb, keywords: [], always: true, enabled: true });
+1781 |         }
+1782 |       }
+1783 |       return ch;
+1784 |     }
+1785 | 
+1786 |     function ensureUniverseShape() {
+1787 |       if (!Array.isArray(universeData.characters) || universeData.characters.length === 0) {
+1788 |         universeData.characters = [ensureCharShape({ id: 'oc_' + Date.now(), name: '新角色', gallery: [], memoryVault: [], chatHistory: [], relations: [], promptConfig: {}, story: { chapters: [{ id: 1, title: '序章', content: '' }] } })];
+1789 |         universeData.activeId = universeData.characters[0].id;
+1790 |       }
+1791 |       universeData.characters.forEach(ensureCharShape);
+1792 |       if (!universeData.apiConfig) universeData.apiConfig = {};
+1793 |       const c = universeData.apiConfig;
+1794 |       if (!c.provider || !API_PRESETS[c.provider]) c.provider = 'deepseek';
+1795 |       if (!c.baseUrl) c.baseUrl = API_PRESETS.deepseek.baseUrl;
+1796 |       if (!c.path) c.path = API_PRESETS.deepseek.path;
+1797 |       if (!c.model) c.model = API_PRESETS.deepseek.model;
+1798 |       if (!universeData.theme) universeData.theme = {};
+1799 |       const t = universeData.theme;
+1800 |       if (!t.bg) t.bg = '#f7f5f0';
+1801 |       if (!t.accent) t.accent = '#4a6fa5';
+1802 |       if (t.opacity == null) t.opacity = 0.88;
+1803 |       if (t.blur == null) t.blur = 20;
+1804 |     }
+1805 |     // ---------- 界面注入 ----------
+1806 |     function injectStyles() {
+1807 |       if (document.getElementById('atelier-v2-style')) return;
+1808 |       const s = document.createElement('style');
+1809 |       s.id = 'atelier-v2-style';
+1810 |       s.textContent = [
+1811 |         '.oc-roster-title{font-size:.68rem;letter-spacing:.14em;color:var(--text-muted);padding:14px 8px 6px;}',
+1812 |         '.oc-roster{display:flex;flex-direction:column;gap:6px;padding:0 4px;}',
+1813 |         '.oc-roster-item{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:12px;cursor:pointer;border:1px solid transparent;}',
+1814 |         '.oc-roster-item.active{background:var(--accent-soft);border-color:rgba(74,111,165,.25);}',
+1815 |         '.oc-roster-avatar{width:30px;height:30px;border-radius:50%;object-fit:cover;background:#eee;flex-shrink:0;}',
+1816 |         '.oc-roster-name{flex:1;font-size:.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+1817 |         '.oc-roster-del{font-size:.8rem;color:var(--text-muted);padding:2px 6px;border-radius:8px;}',
+1818 |         '.oc-roster-add{margin:8px 4px 2px;padding:9px;text-align:center;border:1px dashed rgba(0,0,0,.16);border-radius:12px;font-size:.78rem;color:var(--text-muted);cursor:pointer;}',
+1819 |         '.avatar-upload-row{display:flex;gap:12px;align-items:center;}',
+1820 |         '.avatar-preview{width:64px;height:64px;border-radius:18px;object-fit:cover;background:#eee;border:1px solid var(--card-border);flex-shrink:0;}',
+1821 |         '.gallery-item{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:1;background:#eee;}',
+1822 |         '.gallery-item img{width:100%;height:100%;object-fit:cover;display:block;}',
+1823 |         '.gallery-del{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:.72rem;display:flex;align-items:center;justify-content:center;cursor:pointer;}',
+1824 |         '.relation-form{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:rgba(0,0,0,.03);margin-bottom:6px;}',
+1825 |         '.relation-row{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:14px;background:rgba(255,255,255,.7);border:1px solid var(--card-border);}',
+1826 |         '.relation-badge{font-size:.68rem;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);white-space:nowrap;}',
+1827 |         '.relation-del{font-size:.8rem;color:var(--text-muted);padding:2px 6px;border-radius:8px;cursor:pointer;}',
+1828 |         '.chat-bubble-body.streaming::after{content:"▋";}',
+1829 |         '.avatar-letter{display:inline-flex;align-items:center;justify-content:center;background:#e8e3d9;color:#8a8578;font-family:var(--font-serif);font-weight:600;border-radius:50%;flex-shrink:0;}',
+1830 |       ].join('\n');
+1831 |       document.head.appendChild(s);
+1832 |     }
+1833 | 
+1834 |     function injectSidebarRoster() {
+1835 |       if (document.getElementById('oc-roster')) return;
+1836 |       const menu = document.querySelector('.sidebar-menu-list');
+1837 |       if (!menu) return;
+1838 |       const title = document.createElement('div');
+1839 |       title.className = 'oc-roster-title';
+1840 |       title.innerText = '✦ 角色档案库';
+1841 |       const box = document.createElement('div');
+1842 |       box.className = 'oc-roster';
+1843 |       box.id = 'oc-roster';
+1844 |       const add = document.createElement('div');
+1845 |       add.className = 'oc-roster-add';
+1846 |       add.innerText = '＋ 新建角色档案';
+1847 |       add.onclick = addNewCharacter;
+1848 |       const parent = menu.parentNode;
+1849 |       parent.insertBefore(title, menu);
+1850 |       parent.insertBefore(box, menu);
+1851 |       parent.insertBefore(add, menu);
+1852 |     }
+1853 | 
+1854 |     function injectAvatarUploader() {
+1855 |       if (document.getElementById('avatar-file-input')) return;
+1856 |       const nameInput = document.getElementById('oc-name');
+1857 |       if (!nameInput) return;
+1858 |       const card = nameInput.closest('.atelier-card');
+1859 |       if (!card) return;
+1860 |       const row = document.createElement('div');
+1861 |       row.className = 'avatar-upload-row';
+1862 |       row.innerHTML = '<img class="avatar-preview" id="avatar-preview" src="" alt="avatar">'
+1863 |         + '<div style="display:flex;flex-direction:column;gap:6px;flex:1;">'
+1864 |         + '<button class="small-btn" id="avatar-upload-btn" style="font-size:.72rem;align-self:flex-start;">🖼 上传角色立绘</button>'
+1865 |         + '<span style="font-size:.66rem;color:var(--text-muted);line-height:1.5;">自动压缩到长边 720px 存进档案</span></div>'
+1866 |         + '<input type="file" id="avatar-file-input" accept="image/*" style="display:none;">';
+1867 |       const first = card.firstElementChild;
+1868 |       card.insertBefore(row, first ? first.nextSibling : null);
+1869 |       document.getElementById('avatar-upload-btn').onclick = () => document.getElementById('avatar-file-input').click();
+1870 |     }
+1871 | 
+1872 |     function injectRelationForm() {
+1873 |       if (document.getElementById('rel-name')) return;
+1874 |       const list = document.getElementById('relation-list');
+1875 |       if (!list) return;
+1876 |       const form = document.createElement('div');
+1877 |       form.className = 'relation-form';
+1878 |       form.innerHTML = '<input type="text" class="form-input" id="rel-name" placeholder="对方名字 / 代号" style="font-size:.78rem;">'
+1879 |         + '<input type="text" class="form-input" id="rel-type" placeholder="关系（挚友 / 宿敌 / 导师…）" style="font-size:.78rem;">'
+1880 |         + '<input type="text" class="form-input" id="rel-note" placeholder="一句补充（可选）" style="font-size:.78rem;">'
+1881 |         + '<button class="small-btn" id="rel-add-btn" style="font-size:.74rem;">+ 建立羁绊</button>';
+1882 |       list.parentNode.insertBefore(form, list);
+1883 |       document.getElementById('rel-add-btn').onclick = addRelation;
+1884 |     }
+1885 | 
+1886 |     function upgradeGalleryArea() {
+1887 |       const grid = document.getElementById('gallery-grid');
+1888 |       const old = document.getElementById('add-art-btn');
+1889 |       if (!grid || !old) return;
+1890 |       if (old.parentNode === grid) grid.parentNode.insertBefore(old, grid.nextSibling);
+1891 |       old.onclick = () => document.getElementById('art-file-input').click();
+1892 |     }
+1893 | 
+1894 |     function upgradeApiDrawer() {
+1895 |       const d = document.getElementById('api-config-drawer');
+1896 |       if (!d) return;
+1897 |       d.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;">'
+1898 |         + '<span style="font-size:.76rem;font-weight:600;">模型线路配置</span>'
+1899 |         + '<span class="api-status-tag" id="api-connection-status">未连接</span></div>'
+1900 |         + '<select class="form-input" id="api-provider" style="font-size:.76rem;"></select>'
+1901 |         + '<input type="text" class="form-input" id="api-base-url" placeholder="接口地址（例: https://api.deepseek.com/v1）" style="font-size:.76rem;">'
+1902 |         + '<input type="text" class="form-input" id="api-path" placeholder="请求路径（例: /chat/completions）" style="font-size:.76rem;">'
+1903 |         + '<input type="password" class="form-input" id="api-key-input" placeholder="API 密钥" style="font-size:.76rem;">'
+1904 |         + '<div style="display:flex;gap:8px;">'
+1905 |         + '<input type="text" class="form-input" id="api-model-input" placeholder="模型名（例: deepseek-chat）" style="flex:1;font-size:.76rem;">'
+1906 |         + '<button class="small-btn" id="api-test-btn" style="font-size:.75rem;white-space:nowrap;">⚡ 测试</button></div>'
+1907 |         + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'
+1908 |         + '<span style="font-size:.64rem;color:var(--text-muted);line-height:1.5;">密钥仅存本机；导出备份会自动剔除</span>'
+1909 |         + '<button class="small-btn" id="api-clear-btn" style="font-size:.66rem;padding:3px 8px;background:rgba(196,77,77,.1);color:#c44d4d;white-space:nowrap;">清除密钥</button></div>';
+1910 |       document.getElementById('api-test-btn').onclick = testApiConnection;
+1911 |       document.getElementById('api-clear-btn').onclick = clearApiKey;
+1912 |       document.getElementById('api-provider').onchange = function () { applyProviderPreset(this.value); };
+1913 |       initProviderSelect();
+1914 |     }
+1915 | 
+1916 |     function upgradeExportModal() {
+1917 |       const modal = document.getElementById('export-modal');
+1918 |       if (!modal || document.getElementById('import-file-input')) return;
+1919 |       const grid = modal.querySelector('div[style*="grid-template-columns"]');
+1920 |       if (!grid) return;
+1921 |       const b = document.createElement('button');
+1922 |       b.className = 'small-btn';
+1923 |       b.style.cssText = 'background:#f5f5f5; color:#333; padding:12px 6px;';
+1924 |       b.innerText = '📥 导入备份';
+1925 |       b.onclick = () => document.getElementById('import-file-input').click();
+1926 |       grid.appendChild(b);
+1927 |       const inp = document.createElement('input');
+1928 |       inp.type = 'file';
+1929 |       inp.id = 'import-file-input';
+1930 |       inp.accept = '.json,application/json';
+1931 |       inp.style.display = 'none';
+1932 |       modal.appendChild(inp);
+1933 |       const tip = document.createElement('div');
+1934 |       tip.style.cssText = 'font-size:.66rem; color:var(--text-muted); line-height:1.6;';
+1935 |       tip.innerText = '备份包含全部角色、章节、画廊与羁绊；API 密钥不会被导出。';
+1936 |       grid.parentNode.appendChild(tip);
+1937 |     }
+1938 | 
+1939 |     function injectThemePanel() {
+1940 |       if (document.getElementById('theme-panel')) return;
+1941 |       const panel = document.createElement('div');
+1942 |       panel.id = 'theme-panel';
+1943 |       panel.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:9998; align-items:flex-end; justify-content:center;';
+1944 |       panel.innerHTML = '<div class="atelier-card" style="width:100%; max-width:520px; background:#fff; border-radius:20px 20px 0 0; gap:12px; max-height:84vh; overflow:auto; padding-bottom:26px;">'
+1945 |         + '<div style="display:flex;justify-content:space-between;align-items:center;">'
+1946 |         + '<span style="font-weight:600;font-size:.95rem;">🎨 外观与壁纸</span>'
+1947 |         + '<span id="theme-close" style="cursor:pointer;padding:4px 8px;">✕</span></div>'
+1948 |         + '<div class="attr-box"><span class="attr-label">全局壁纸</span><div style="display:flex;gap:8px;">'
+1949 |         + '<button class="small-btn" id="wallpaper-pick-btn" style="font-size:.74rem;">🖼 选择图片</button>'
+1950 |         + '<button class="small-btn" id="wallpaper-clear-btn" style="font-size:.74rem;background:rgba(0,0,0,.06);color:var(--text-main);">移除</button></div>'
+1951 |         + '<input type="file" id="wallpaper-file-input" accept="image/*" style="display:none;"></div>'
+1952 |         + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">'
+1953 |         + '<div class="attr-box"><span class="attr-label">底色</span><input type="color" id="theme-bg" class="form-input" style="height:38px;padding:4px;"></div>'
+1954 |         + '<div class="attr-box"><span class="attr-label">强调色</span><input type="color" id="theme-accent" class="form-input" style="height:38px;padding:4px;"></div></div>'
+1955 |         + '<div class="attr-box"><span class="attr-label">卡片不透明度 <span id="theme-opacity-val" style="font-size:.66rem;color:var(--text-muted);"></span></span>'
+1956 |         + '<input type="range" id="theme-opacity" min="30" max="100" step="1" style="width:100%;"></div>'
+1957 |         + '<div class="attr-box"><span class="attr-label">毛玻璃模糊 <span id="theme-blur-val" style="font-size:.66rem;color:var(--text-muted);"></span></span>'
+1958 |         + '<input type="range" id="theme-blur" min="0" max="40" step="1" style="width:100%;"></div>'
+1959 |         + '<button class="small-btn" id="theme-reset-btn" style="font-size:.74rem;background:rgba(0,0,0,.06);color:var(--text-main);">恢复默认外观</button></div>';
+1960 |       document.body.appendChild(panel);
+1961 |       panel.addEventListener('click', function (e) { if (e.target === panel) closeThemePanel(); });
+1962 |       document.getElementById('theme-close').onclick = closeThemePanel;
+1963 |       document.getElementById('wallpaper-pick-btn').onclick = () => document.getElementById('wallpaper-file-input').click();
+1964 |       document.getElementById('wallpaper-clear-btn').onclick = clearWallpaper;
+1965 |       document.getElementById('theme-reset-btn').onclick = resetTheme;
+1966 |       ['theme-bg', 'theme-accent', 'theme-opacity', 'theme-blur'].forEach(function (id) {
+1967 |         document.getElementById(id).addEventListener('input', applyThemeFromPanel);
+1968 |       });
+1969 |     }
+1970 | 
+1971 |     function buildEnhancements() {
+1972 |       injectStyles();
+1973 |       injectSidebarRoster();
+1974 |       injectAvatarUploader();
+1975 |       injectRelationForm();
+1976 |       upgradeGalleryArea();
+1977 |       upgradeApiDrawer();
+1978 |       upgradeExportModal();
+1979 |       injectThemePanel();
+1980 |     }
+1981 |     // ---------- 角色档案库 ----------
+1982 |     function renderOcRoster() {
+1983 |       const box = document.getElementById('oc-roster');
+1984 |       if (!box) return;
+1985 |       box.innerHTML = '';
+1986 |       universeData.characters.forEach(function (ch) {
+1987 |         const row = document.createElement('div');
+1988 |         row.className = 'oc-roster-item' + (ch.id === universeData.activeId ? ' active' : '');
+1989 |         const img = document.createElement('img');
+1990 |         img.className = 'oc-roster-avatar';
+1991 |         paintAvatar(img, ch);
+1992 |         row.appendChild(img);
+1993 |         const name = document.createElement('span');
+1994 |         name.className = 'oc-roster-name';
+1995 |         name.innerText = ch.name || '未命名';
+1996 |         row.appendChild(name);
+1997 |         const del = document.createElement('span');
+1998 |         del.className = 'oc-roster-del';
+1999 |         del.innerText = pendingDeleteCharId === ch.id ? '确认?' : '✕';
+2000 |         del.onclick = function (e) { e.stopPropagation(); deleteCharacter(ch.id); };

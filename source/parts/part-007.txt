@@ -1,0 +1,400 @@
+2401 |         const system = messages.filter(function (m) { return m.role === 'system'; }).map(function (m) { return m.content; }).join('\n\n');
+2402 |         const rest = messages.filter(function (m) { return m.role !== 'system'; }).map(function (m) { return { role: m.role, content: m.content }; });
+2403 |         return {
+2404 |           url: url,
+2405 |           headers: {
+2406 |             'Content-Type': 'application/json',
+2407 |             'x-api-key': cfg.apiKey,
+2408 |             'anthropic-version': '2023-06-01',
+2409 |             'anthropic-dangerous-direct-browser-access': 'true'
+2410 |           },
+2411 |           body: { model: cfg.model, max_tokens: 1024, system: system, messages: rest, stream: !!stream }
+2412 |         };
+2413 |       }
+2414 |       return {
+2415 |         url: url,
+2416 |         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.apiKey },
+2417 |         body: { model: cfg.model, messages: messages, stream: !!stream }
+2418 |       };
+2419 |     }
+2420 | 
+2421 |     function extractDelta(obj) {
+2422 |       if (!obj) return '';
+2423 |       if (obj.choices && obj.choices[0]) {
+2424 |         const d = obj.choices[0].delta;
+2425 |         if (d && typeof d.content === 'string') return d.content;
+2426 |         const m = obj.choices[0].message;
+2427 |         if (m && typeof m.content === 'string') return m.content;
+2428 |       }
+2429 |       if (obj.type === 'content_block_delta' && obj.delta && typeof obj.delta.text === 'string') return obj.delta.text;
+2430 |       return '';
+2431 |     }
+2432 | 
+2433 |     function extractFullText(data) {
+2434 |       if (!data) return '';
+2435 |       if (data.choices && data.choices[0] && data.choices[0].message) return data.choices[0].message.content || '';
+2436 |       if (Array.isArray(data.content)) return data.content.map(function (c) { return c.text || ''; }).join('');
+2437 |       return '';
+2438 |     }
+2439 | 
+2440 |     async function callModel(cfg, messages, onDelta) {
+2441 |       const req = buildApiRequest(cfg, messages, true);
+2442 |       const ctrl = new AbortController();
+2443 |       streamingAbort = ctrl;
+2444 |       const timer = setTimeout(function () { ctrl.abort(); }, 120000);
+2445 |       try {
+2446 |         const res = await fetch(req.url, {
+2447 |           method: 'POST',
+2448 |           headers: req.headers,
+2449 |           body: JSON.stringify(req.body),
+2450 |           signal: ctrl.signal
+2451 |         });
+2452 |         if (!res.ok) {
+2453 |           let detail = 'HTTP ' + res.status;
+2454 |           try {
+2455 |             const raw = await res.text();
+2456 |             try {
+2457 |               const j = JSON.parse(raw);
+2458 |               detail = (j.error && j.error.message) || j.message || raw.slice(0, 180);
+2459 |             } catch (e2) { detail = raw.slice(0, 180) || detail; }
+2460 |           } catch (e3) {}
+2461 |           throw new Error(detail);
+2462 |         }
+2463 |         const ct = res.headers.get('content-type') || '';
+2464 |         if (!/event-stream/.test(ct) || !res.body) {
+2465 |           const data = await res.json();
+2466 |           const full = extractFullText(data);
+2467 |           if (onDelta) onDelta(full);
+2468 |           return full;
+2469 |         }
+2470 |         const reader = res.body.getReader();
+2471 |         const decoder = new TextDecoder();
+2472 |         let buffer = '';
+2473 |         let full = '';
+2474 |         while (true) {
+2475 |           const step = await reader.read();
+2476 |           if (step.done) break;
+2477 |           buffer += decoder.decode(step.value, { stream: true });
+2478 |           const lines = buffer.split('\n');
+2479 |           buffer = lines.pop() || '';
+2480 |           for (let i = 0; i < lines.length; i++) {
+2481 |             const t = lines[i].trim();
+2482 |             if (!t || t.indexOf('data:') !== 0) continue;
+2483 |             const payload = t.slice(5).trim();
+2484 |             if (!payload || payload === '[DONE]') continue;
+2485 |             try {
+2486 |               const obj = JSON.parse(payload);
+2487 |               const d = extractDelta(obj);
+2488 |               if (d) { full += d; if (onDelta) onDelta(full); }
+2489 |             } catch (e4) {}
+2490 |           }
+2491 |         }
+2492 |         return full;
+2493 |       } finally {
+2494 |         clearTimeout(timer);
+2495 |         streamingAbort = null;
+2496 |       }
+2497 |     }
+2498 | 
+2499 |     async function testApiConnection() {
+2500 |       const cfg = readApiFormIntoConfig();
+2501 |       if (!cfg.baseUrl) return showToast('先填接口地址');
+2502 |       if (!cfg.apiKey && cfg.provider !== 'ollama') return showToast('先填 API 密钥');
+2503 |       if (!cfg.model) return showToast('先填模型名');
+2504 |       const badge = document.getElementById('api-connection-status');
+2505 |       badge.innerText = '测试中…';
+2506 |       try {
+2507 |         const text = await callModel(cfg, [{ role: 'user', content: '回复 ok 两个字即可。' }], null);
+2508 |         cfg.status = 'connected';
+2509 |         updateApiStatusBadge('connected');
+2510 |         persistAllData(false, true);
+2511 |         showToast('✅ 连通成功：' + String(text || '').slice(0, 24));
+2512 |       } catch (err) {
+2513 |         cfg.status = 'error';
+2514 |         updateApiStatusBadge('error');
+2515 |         persistAllData(false, true);
+2516 |         const hint = /Failed to fetch|NetworkError|load failed/i.test(err.message) ? '（多为跨域限制或地址写错）' : '';
+2517 |         showToast('❌ 失败：' + err.message.slice(0, 60) + hint);
+2518 |       }
+2519 |     }
+2520 | 
+2521 |     // ---------- 对话 ----------
+2522 |     function injectChatActions() {
+2523 |       const bar = document.querySelector('.chat-modal-actions');
+2524 |       if (!bar || document.getElementById('chat-clear-btn')) return;
+2525 |       const b = document.createElement('button');
+2526 |       b.id = 'chat-clear-btn';
+2527 |       b.className = 'small-btn';
+2528 |       b.style.cssText = 'font-size:.72rem; padding:4px 8px; background:rgba(0,0,0,.05); color:var(--text-main);';
+2529 |       b.innerText = '🧹 清空';
+2530 |       b.onclick = clearChatHistory;
+2531 |       bar.insertBefore(b, bar.firstChild);
+2532 |       const bar2 = document.querySelector('.chat-bottom-input-bar');
+2533 |       if (bar2 && !document.getElementById('chat-main-input-note')) {
+2534 |         const note = document.createElement('div');
+2535 |         note.id = 'chat-main-input-note';
+2536 |         note.style.cssText = 'position:absolute; bottom:2px; left:16px; font-size:.6rem; color:var(--text-muted); pointer-events:none;';
+2537 |         note.innerText = 'Enter 发送 · Shift+Enter 换行';
+2538 |         bar2.style.position = 'relative';
+2539 |         bar2.appendChild(note);
+2540 |       }
+2541 |     }
+2542 | 
+2543 |     function clearChatHistory() {
+2544 |       if (isStreaming) { showToast('正在回复中，稍等一下'); return; }
+2545 |       activeCharacter.chatHistory = [];
+2546 |       renderChatStream();
+2547 |       persistAllData(false, true);
+2548 |       showToast('对话已清空');
+2549 |     }
+2550 | 
+2551 |     function openChatModal() {
+2552 |       closeSidebar();
+2553 |       injectChatActions();
+2554 |       initProviderSelect();
+2555 |       paintAvatar(document.getElementById('modal-chat-avatar'), activeCharacter);
+2556 |       document.getElementById('modal-chat-name').innerText = activeCharacter.name || '未命名';
+2557 |       document.getElementById('agent-chat-modal').classList.add('active');
+2558 |       const c = universeData.apiConfig;
+2559 |       const sel = document.getElementById('api-provider');
+2560 |       if (sel) sel.value = c.provider || 'deepseek';
+2561 |       document.getElementById('api-base-url').value = c.baseUrl || '';
+2562 |       document.getElementById('api-path').value = c.path || '/chat/completions';
+2563 |       document.getElementById('api-key-input').value = c.apiKey || '';
+2564 |       document.getElementById('api-model-input').value = c.model || '';
+2565 |       updateApiStatusBadge(c.status || 'untested');
+2566 |       renderChatStream();
+2567 |     }
+2568 | 
+2569 |     function renderChatStream() {
+2570 |       const stream = document.getElementById('chat-stream-viewport');
+2571 |       if (!stream) return;
+2572 |       stream.innerHTML = '';
+2573 |       const history = activeCharacter.chatHistory || [];
+2574 |       if (history.length === 0) {
+2575 |         const tip = document.createElement('div');
+2576 |         tip.style.cssText = 'text-align:center;font-size:.74rem;color:var(--text-muted);padding:24px 12px;line-height:1.8;';
+2577 |         tip.innerText = '还没有对话。先点右上角 ⚙️ 配好模型线路，或者直接说话，TA 会用本地拟态回应。';
+2578 |         stream.appendChild(tip);
+2579 |         return;
+2580 |       }
+2581 |       history.forEach(function (msg) {
+2582 |         const row = document.createElement('div');
+2583 |         row.className = 'chat-msg-row ' + msg.role;
+2584 |         if (msg.role === 'agent') {
+2585 |           const img = document.createElement('img');
+2586 |           img.className = 'chat-msg-avatar';
+2587 |           paintAvatar(img, activeCharacter);
+2588 |           row.appendChild(img);
+2589 |         }
+2590 |         const bubble = document.createElement('div');
+2591 |         bubble.className = 'chat-bubble-body';
+2592 |         bubble.innerText = msg.text;
+2593 |         row.appendChild(bubble);
+2594 |         stream.appendChild(row);
+2595 |       });
+2596 |       stream.scrollTop = stream.scrollHeight;
+2597 |     }
+2598 |     async function sendAgentMessageFromModal() {
+2599 |       if (isStreaming) {
+2600 |         if (streamingAbort) streamingAbort.abort();
+2601 |         return;
+2602 |       }
+2603 |       const input = document.getElementById('chat-main-input');
+2604 |       const text = input.value.trim();
+2605 |       if (!text) return;
+2606 | 
+2607 |       activeCharacter.chatHistory.push({ role: 'user', text: text });
+2608 |       input.value = '';
+2609 |       renderChatStream();
+2610 | 
+2611 |       const cfg = universeData.apiConfig || {};
+2612 |       const usable = cfg.baseUrl && cfg.model && (cfg.apiKey || cfg.provider === 'ollama');
+2613 | 
+2614 |       if (!usable) {
+2615 |         setTimeout(function () {
+2616 |           activeCharacter.chatHistory.push({ role: 'agent', text: '（还没接上模型线路，我先用本地拟态回你。点右上角 ⚙️ 填好接口和密钥，我就能真的说话了。）' });
+2617 |           renderChatStream();
+2618 |           persistAllData(false, false);
+2619 |         }, 400);
+2620 |         return;
+2621 |       }
+2622 | 
+2623 |       const stream = document.getElementById('chat-stream-viewport');
+2624 |       const row = document.createElement('div');
+2625 |       row.className = 'chat-msg-row agent';
+2626 |       const av = document.createElement('img');
+2627 |       av.className = 'chat-msg-avatar';
+2628 |       paintAvatar(av, activeCharacter);
+2629 |       row.appendChild(av);
+2630 |       const bubble = document.createElement('div');
+2631 |       bubble.className = 'chat-bubble-body streaming';
+2632 |       bubble.innerText = '…';
+2633 |       row.appendChild(bubble);
+2634 |       stream.appendChild(row);
+2635 |       stream.scrollTop = stream.scrollHeight;
+2636 | 
+2637 |       isStreaming = true;
+2638 |       const sendBtn = document.querySelector('.chat-send-action-btn');
+2639 |       if (sendBtn) sendBtn.innerText = '停止';
+2640 | 
+2641 |       const apiMessages = [{ role: 'system', content: getCompiledSystemPrompt() }].concat(
+2642 |         activeCharacter.chatHistory.slice(-12).map(function (m) {
+2643 |           return { role: m.role === 'agent' ? 'assistant' : 'user', content: m.text };
+2644 |         })
+2645 |       );
+2646 | 
+2647 |       try {
+2648 |         const reply = await callModel(cfg, apiMessages, function (partial) {
+2649 |           bubble.innerText = partial;
+2650 |           stream.scrollTop = stream.scrollHeight;
+2651 |         });
+2652 |         bubble.classList.remove('streaming');
+2653 |         bubble.innerText = reply || '（模型返回了空内容）';
+2654 |         activeCharacter.chatHistory.push({ role: 'agent', text: reply || '（空回复）' });
+2655 |         persistAllData(false, false);
+2656 |       } catch (err) {
+2657 |         bubble.classList.remove('streaming');
+2658 |         const aborted = /abort/i.test(err.name || '') || /abort/i.test(err.message || '');
+2659 |         if (aborted) {
+2660 |           const kept = bubble.innerText === '…' ? '（已停止）' : bubble.innerText + '\n（已停止）';
+2661 |           bubble.innerText = kept;
+2662 |           activeCharacter.chatHistory.push({ role: 'agent', text: kept });
+2663 |         } else {
+2664 |           const msg = '（线路出错：' + String(err.message || err).slice(0, 80) + '）';
+2665 |           bubble.innerText = msg;
+2666 |           activeCharacter.chatHistory.push({ role: 'agent', text: msg });
+2667 |         }
+2668 |         persistAllData(false, false);
+2669 |       } finally {
+2670 |         isStreaming = false;
+2671 |         if (sendBtn) sendBtn.innerText = '发送';
+2672 |         stream.scrollTop = stream.scrollHeight;
+2673 |       }
+2674 |     }
+2675 | 
+2676 |     async function triggerMemorySummarizeFromChat() {
+2677 |       const history = activeCharacter.chatHistory || [];
+2678 |       if (history.length < 2) return showToast('先和 TA 聊两句再提炼吧');
+2679 |       if (isStreaming) return showToast('等 TA 说完这句再提炼');
+2680 | 
+2681 |       const cfg = universeData.apiConfig || {};
+2682 |       const usable = cfg.baseUrl && cfg.model && (cfg.apiKey || cfg.provider === 'ollama');
+2683 |       const recent = history.slice(-12).map(function (m) {
+2684 |         return (m.role === 'agent' ? (activeCharacter.name + '：') : '我：') + m.text;
+2685 |       }).join('\n');
+2686 | 
+2687 |       if (!activeCharacter.memoryVault) activeCharacter.memoryVault = [];
+2688 | 
+2689 |       if (!usable) {
+2690 |         const lastUser = history.slice().reverse().filter(function (m) { return m.role === 'user'; })[0];
+2691 |         activeCharacter.memoryVault.unshift({
+2692 |           id: Date.now(),
+2693 |           time: new Date().toLocaleDateString(),
+2694 |           summary: '羁绊纪事：聊到「' + ((lastUser && lastUser.text) || '今日').slice(0, 14) + '」，关系又近了一点。'
+2695 |         });
+2696 |         renderHomeMemos();
+2697 |         persistAllData(false, true);
+2698 |         return showToast('✦ 已用本地方式沉淀一条备忘');
+2699 |       }
+2700 | 
+2701 |       showToast('正在提炼这段对话…');
+2702 |       try {
+2703 |         const summary = await callModel(cfg, [
+2704 |           { role: 'system', content: '你是记忆整理助手。把对话浓缩成一条不超过 60 字的中文备忘，只输出备忘正文，不要解释。' },
+2705 |           { role: 'user', content: recent }
+2706 |         ], null);
+2707 |         activeCharacter.memoryVault.unshift({
+2708 |           id: Date.now(),
+2709 |           time: new Date().toLocaleDateString(),
+2710 |           summary: String(summary || '').trim().slice(0, 120) || '（本次提炼为空）'
+2711 |         });
+2712 |         renderHomeMemos();
+2713 |         persistAllData(false, true);
+2714 |         showToast('✦ 备忘已沉淀');
+2715 |       } catch (err) {
+2716 |         showToast('提炼失败：' + String(err.message || err).slice(0, 50));
+2717 |       }
+2718 |     }
+2719 | 
+2720 |     // ---------- 导入导出 ----------
+2721 |     function stripSecrets(data) {
+2722 |       const copy = JSON.parse(JSON.stringify(data));
+2723 |       if (copy.apiConfig) delete copy.apiConfig.apiKey;
+2724 |       return copy;
+2725 |     }
+2726 | 
+2727 |     function exportAsJson() {
+2728 |       const stamp = new Date().toISOString().slice(0, 10);
+2729 |       downloadFile(JSON.stringify(stripSecrets(universeData), null, 2), 'OC_Atelier_' + stamp + '.json', 'application/json');
+2730 |       closeExportModal();
+2731 |       showToast('✦ 备份已导出（不含密钥）');
+2732 |     }
+2733 | 
+2734 |     function importBackupFile(e) {
+2735 |       const f = e.target.files && e.target.files[0];
+2736 |       if (!f) return;
+2737 |       const reader = new FileReader();
+2738 |       reader.onload = function () {
+2739 |         try {
+2740 |           const data = JSON.parse(String(reader.result || '{}'));
+2741 |           if (!data || !Array.isArray(data.characters) || data.characters.length === 0) {
+2742 |             throw new Error('缺少 characters，不是有效的 Atelier 备份');
+2743 |           }
+2744 |           const keepKey = (universeData.apiConfig && universeData.apiConfig.apiKey) || '';
+2745 |           universeData = data;
+2746 |           if (!universeData.apiConfig) universeData.apiConfig = {};
+2747 |           if (!universeData.apiConfig.apiKey && keepKey) universeData.apiConfig.apiKey = keepKey;
+2748 |           ensureUniverseShape();
+2749 |           activeCharacter = universeData.characters.filter(function (c) { return c.id === universeData.activeId; })[0] || universeData.characters[0];
+2750 |           universeData.activeId = activeCharacter.id;
+2751 |           activeChapterId = activeCharacter.story.chapters[0].id;
+2752 |           applyTheme();
+2753 |           refreshAllUI();
+2754 |           persistAllData(false, true);
+2755 |           closeExportModal();
+2756 |           showToast('✦ 导入完成：' + universeData.characters.length + ' 位角色');
+2757 |         } catch (err) {
+2758 |           showToast('导入失败：' + err.message);
+2759 |         }
+2760 |       };
+2761 |       reader.readAsText(f);
+2762 |       e.target.value = '';
+2763 |     }
+2764 | 
+2765 |     function bindFileInputs() {
+2766 |       const pairs = [
+2767 |         ['art-file-input', onArtFilesChange],
+2768 |         ['avatar-file-input', onAvatarFileChange],
+2769 |         ['wb-file-input', onWorldbookFileChange],
+2770 |         ['wallpaper-file-input', onWallpaperChange],
+2771 |         ['import-file-input', importBackupFile]
+2772 |       ];
+2773 |       pairs.forEach(function (pair) {
+2774 |         const el = document.getElementById(pair[0]);
+2775 |         if (el && !el.__bound) {
+2776 |           el.addEventListener('change', pair[1]);
+2777 |           el.__bound = true;
+2778 |         }
+2779 |       });
+2780 |       const chatInput = document.getElementById('chat-main-input');
+2781 |       if (chatInput && !chatInput.__bound) {
+2782 |         chatInput.addEventListener('keydown', function (ev) {
+2783 |           if (ev.key === 'Enter' && !ev.shiftKey) {
+2784 |             ev.preventDefault();
+2785 |             sendAgentMessageFromModal();
+2786 |           }
+2787 |         });
+2788 |         chatInput.__bound = true;
+2789 |       }
+2790 |     }
+2791 | 
+2792 |     // ---------- 加载（覆盖原实现） ----------
+2793 |     function loadAllData() {
+2794 |       let loaded = null;
+2795 |       if (window.PolarisRoom && window.PolarisRoom.getState) {
+2796 |         const st = window.PolarisRoom.getState();
+2797 |         if (st && st.universe) loaded = st.universe;
+2798 |       }
+2799 |       if (!loaded) {
+2800 |         try {

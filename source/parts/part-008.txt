@@ -1,0 +1,400 @@
+2801 |           const s = localStorage.getItem('oc_universe_v6');
+2802 |           if (s) loaded = JSON.parse(s);
+2803 |         } catch (e) {}
+2804 |       }
+2805 |       if (loaded && Array.isArray(loaded.characters) && loaded.characters.length > 0) {
+2806 |         universeData = loaded;
+2807 |       }
+2808 |       ensureUniverseShape();
+2809 |       activeCharacter = universeData.characters.filter(function (c) { return c.id === universeData.activeId; })[0] || universeData.characters[0];
+2810 |       universeData.activeId = activeCharacter.id;
+2811 |       activeChapterId = activeCharacter.story.chapters[0].id;
+2812 |       buildEnhancements();
+2813 |       initProviderSelect();
+2814 |       applyTheme();
+2815 |       refreshAllUI();
+2816 |       bindFileInputs();
+2817 |     }
+2818 | 
+2819 |     function reportInitError(err) {
+2820 |       const msg = (err && (err.stack || err.message)) || String(err);
+2821 |       let box = document.getElementById('atelier-error-box');
+2822 |       if (!box) {
+2823 |         box = document.createElement('div');
+2824 |         box.id = 'atelier-error-box';
+2825 |         box.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:99999;background:#fff2f2;color:#a33;font-size:11px;padding:8px;max-height:40vh;overflow:auto;white-space:pre-wrap;border-top:2px solid #d88;';
+2826 |         document.body.appendChild(box);
+2827 |       }
+2828 |       box.innerText = '❌ INIT ERROR\n' + msg;
+2829 |     }
+2830 | 
+2831 |     // ============================================================
+2832 |     // V3：画廊分类 / 世界书条目 / 番茄陪伴
+2833 |     // ============================================================
+2834 |     var GALLERY_CATS = [
+2835 |       { key: 'full', label: '全身图' },
+2836 |       { key: 'half', label: '半身图' },
+2837 |       { key: 'head', label: '头像' },
+2838 |       { key: 'scene', label: '场景结合' },
+2839 |       { key: 'other', label: '其他' }
+2840 |     ];
+2841 |     var galleryFilter = 'all';
+2842 |     var galleryUploadCat = 'full';
+2843 | 
+2844 |     function catLabel(key) {
+2845 |       for (var i = 0; i < GALLERY_CATS.length; i++) {
+2846 |         if (GALLERY_CATS[i].key === key) return GALLERY_CATS[i].label;
+2847 |       }
+2848 |       return '其他';
+2849 |     }
+2850 | 
+2851 |     // 地址容错：不管用户把整段 endpoint 粘贴进去，还是只给到域名，都能拼对
+2852 |     function normalizeEndpoint(base, path) {
+2853 |       var b = String(base || '').trim().replace(/\s+/g, '').replace(/\/+$/, '');
+2854 |       var p = String(path || '/chat/completions').trim() || '/chat/completions';
+2855 |       var ps = p.charAt(0) === '/' ? p : '/' + p;
+2856 |       if (b.slice(-ps.length) === ps) return b;
+2857 |       b = b.replace(/\/(chat\/completions|messages|completions)$/, '');
+2858 |       return b + ps;
+2859 |     }
+2860 | 
+2861 |     function buildApiRequest(cfg, messages, stream) {
+2862 |       var url = normalizeEndpoint(cfg.baseUrl, cfg.path);
+2863 |       if (isAnthropicConfig(cfg)) {
+2864 |         var system = messages.filter(function (m) { return m.role === 'system'; }).map(function (m) { return m.content; }).join('\n\n');
+2865 |         var rest = messages.filter(function (m) { return m.role !== 'system'; }).map(function (m) { return { role: m.role, content: m.content }; });
+2866 |         return {
+2867 |           url: url,
+2868 |           headers: {
+2869 |             'Content-Type': 'application/json',
+2870 |             'x-api-key': cfg.apiKey,
+2871 |             'anthropic-version': '2023-06-01',
+2872 |             'anthropic-dangerous-direct-browser-access': 'true'
+2873 |           },
+2874 |           body: { model: cfg.model, max_tokens: 1024, system: system, messages: rest, stream: !!stream }
+2875 |         };
+2876 |       }
+2877 |       return {
+2878 |         url: url,
+2879 |         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.apiKey },
+2880 |         body: { model: cfg.model, messages: messages, stream: !!stream }
+2881 |       };
+2882 |     }
+2883 | 
+2884 |     // 保存时不再默默吞掉配额错误
+2885 |     function storageUsed() {
+2886 |       try {
+2887 |         var s = localStorage.getItem('oc_universe_v6') || '';
+2888 |         return s.length;
+2889 |       } catch (e) { return 0; }
+2890 |     }
+2891 | 
+2892 |     function executeSave(toast) {
+2893 |       var payload = '';
+2894 |       try { payload = JSON.stringify(universeData); } catch (e) {}
+2895 |       var tooBig = false;
+2896 |       try {
+2897 |         localStorage.setItem('oc_universe_v6', payload);
+2898 |       } catch (e1) {
+2899 |         tooBig = true;
+2900 |       }
+2901 |       if (window.PolarisRoom && window.PolarisRoom.patchState) {
+2902 |         try { window.PolarisRoom.patchState({ universe: universeData }); } catch (e2) {}
+2903 |         if (window.PolarisRoom.save) { try { window.PolarisRoom.save(); } catch (e3) {} }
+2904 |       }
+2905 |       if (tooBig) {
+2906 |         showToast('⚠ 本地空间已满（约 ' + Math.round(payload.length / 1024) + 'KB），请到画廊删掉几张图');
+2907 |         return;
+2908 |       }
+2909 |       if (toast) showToast('✦ 已保存');
+2910 |     }
+2911 | 
+2912 |     // ---------- 世界书：条目化 ----------
+2913 |     function ensureWorldbook(ch) {
+2914 |       if (!ch) return [];
+2915 |       if (!Array.isArray(ch.worldbook)) {
+2916 |         ch.worldbook = [];
+2917 |         var legacy = (ch.promptConfig && ch.promptConfig.worldBook) || '';
+2918 |         if (legacy.trim()) {
+2919 |           ch.worldbook.push({ id: Date.now(), title: '世界观背景', content: legacy, keywords: [], always: true, enabled: true });
+2920 |         }
+2921 |       }
+2922 |       return ch.worldbook;
+2923 |     }
+2924 | 
+2925 |     function pickWorldbook(ch) {
+2926 |       var list = ensureWorldbook(ch).filter(function (e) { return e.enabled !== false; });
+2927 |       var recent = (ch.chatHistory || []).slice(-12).map(function (m) { return m.text; }).join(' ').toLowerCase();
+2928 |       var out = [];
+2929 |       list.forEach(function (e) {
+2930 |         if (e.always) { out.push(e); return; }
+2931 |         var kws = (e.keywords || []).filter(function (k) { return String(k).trim(); });
+2932 |         if (!kws.length) return;
+2933 |         var hit = kws.some(function (k) { return recent.indexOf(String(k).toLowerCase().trim()) >= 0; });
+2934 |         if (hit) out.push(e);
+2935 |       });
+2936 |       return out;
+2937 |     }
+2938 | 
+2939 |     function getCompiledSystemPrompt() {
+2940 |       var cfg = activeCharacter.promptConfig || {};
+2941 |       var picked = pickWorldbook(activeCharacter);
+2942 |       var wbText = picked.length
+2943 |         ? picked.map(function (e) { return '【' + (e.title || '条目') + '】' + e.content; }).join('\n')
+2944 |         : (cfg.worldBook || '无附加世界法则。');
+2945 |       return '[角色核心设定 / Character Sheet]\n' +
+2946 |         '姓名: ' + (activeCharacter.name || '未命名') + '\n' +
+2947 |         '生日: ' + (activeCharacter.birthday || '未知') + '\n' +
+2948 |         '性格/MBTI: ' + (activeCharacter.mbti || '未知') + '\n' +
+2949 |         '身份/职业: ' + (activeCharacter.job || '旅人') + '\n' +
+2950 |         '核心信物/习惯: ' + (activeCharacter.habit || '无') + '\n' +
+2951 |         '代表性台词: ' + (activeCharacter.quote || '无') + '\n\n' +
+2952 |         '[背景生平小传]\n' + (activeCharacter.bio || '无') + '\n\n' +
+2953 |         '[角色口吻指令]\n' + (cfg.roleInstruction || '以第一人称自然入戏。') + '\n\n' +
+2954 |         '[行为准则预设]\n' + (cfg.presetRules || '无特殊禁忌。') + '\n\n' +
+2955 |         '[世界书背景]\n' + wbText;
+2956 |     }
+2957 |     // ---------- 画廊分类 ----------
+2958 |     function ensureGalleryCat(item) {
+2959 |       if (!item.cat) item.cat = 'other';
+2960 |       return item;
+2961 |     }
+2962 | 
+2963 |     function injectGalleryChrome() {
+2964 |       injectV3Styles();
+2965 |       if (document.getElementById('gallery-cat-bar')) return;
+2966 |       var grid = document.getElementById('gallery-grid');
+2967 |       if (!grid) return;
+2968 |       var bar = document.createElement('div');
+2969 |       bar.id = 'gallery-cat-bar';
+2970 |       bar.className = 'gallery-cat-bar';
+2971 |       grid.parentNode.insertBefore(bar, grid);
+2972 | 
+2973 |       var pickRow = document.createElement('div');
+2974 |       pickRow.className = 'gallery-pick-row';
+2975 |       var sel = document.createElement('select');
+2976 |       sel.id = 'gallery-upload-cat';
+2977 |       sel.className = 'form-input';
+2978 |       sel.style.cssText = 'font-size:0.74rem; flex:1;';
+2979 |       GALLERY_CATS.forEach(function (c) {
+2980 |         var o = document.createElement('option');
+2981 |         o.value = c.key;
+2982 |         o.textContent = '上传到：' + c.label;
+2983 |         sel.appendChild(o);
+2984 |       });
+2985 |       sel.onchange = function () { galleryUploadCat = sel.value; };
+2986 |       pickRow.appendChild(sel);
+2987 |       var addBtn = document.createElement('button');
+2988 |       addBtn.className = 'small-btn';
+2989 |       addBtn.style.cssText = 'font-size:0.74rem; white-space:nowrap;';
+2990 |       addBtn.innerText = '＋ 上传图片';
+2991 |       addBtn.onclick = function () { document.getElementById('art-file-input').click(); };
+2992 |       pickRow.appendChild(addBtn);
+2993 |       bar.appendChild(pickRow);
+2994 | 
+2995 |       var chips = document.createElement('div');
+2996 |       chips.id = 'gallery-cat-chips';
+2997 |       chips.className = 'gallery-cat-chips';
+2998 |       bar.appendChild(chips);
+2999 |     }
+3000 | 
+3001 |     function renderGalleryUI() {
+3002 |       var grid = document.getElementById('gallery-grid');
+3003 |       if (!grid) return;
+3004 |       injectGalleryChrome();
+3005 |       var all = (activeCharacter.gallery || []).map(ensureGalleryCat);
+3006 | 
+3007 |       var counts = {};
+3008 |       all.forEach(function (it) { counts[it.cat] = (counts[it.cat] || 0) + 1; });
+3009 |       var chipsBox = document.getElementById('gallery-cat-chips');
+3010 |       if (chipsBox) {
+3011 |         chipsBox.innerHTML = '';
+3012 |         var mkChip = function (key, label, n) {
+3013 |           var c = document.createElement('div');
+3014 |           c.className = 'cat-chip' + (galleryFilter === key ? ' active' : '');
+3015 |           c.innerText = label + (n ? ' ' + n : '');
+3016 |           c.onclick = function () { galleryFilter = key; renderGalleryUI(); };
+3017 |           chipsBox.appendChild(c);
+3018 |         };
+3019 |         mkChip('all', '全部', all.length);
+3020 |         GALLERY_CATS.forEach(function (c) { mkChip(c.key, c.label, counts[c.key] || 0); });
+3021 |       }
+3022 | 
+3023 |       grid.innerHTML = '';
+3024 |       var shown = all.filter(function (it) { return galleryFilter === 'all' || it.cat === galleryFilter; });
+3025 |       if (!shown.length) {
+3026 |         var empty = document.createElement('div');
+3027 |         empty.style.cssText = 'font-size:0.76rem; color:var(--text-muted); padding:14px 2px; line-height:1.7;';
+3028 |         empty.innerText = all.length ? '这个分类下还没有稿件。' : '画廊还空着，先选一个分类再上传吧。';
+3029 |         grid.appendChild(empty);
+3030 |         return;
+3031 |       }
+3032 | 
+3033 |       shown.forEach(function (item) {
+3034 |         var idx = all.indexOf(item);
+3035 |         var cell = document.createElement('div');
+3036 |         cell.className = 'gallery-item';
+3037 |         var img = document.createElement('img');
+3038 |         img.src = item.src;
+3039 |         img.onclick = function () { window.open(item.src, '_blank'); };
+3040 |         cell.appendChild(img);
+3041 | 
+3042 |         var badge = document.createElement('div');
+3043 |         badge.className = 'gallery-badge';
+3044 |         badge.innerText = catLabel(item.cat);
+3045 |         cell.appendChild(badge);
+3046 | 
+3047 |         var use = document.createElement('div');
+3048 |         use.className = 'gallery-use';
+3049 |         use.innerText = '设为头像';
+3050 |         use.onclick = function (e) {
+3051 |           e.stopPropagation();
+3052 |           activeCharacter.avatar = item.src;
+3053 |           refreshAllUI();
+3054 |           persistAllData(false, true);
+3055 |           showToast('✦ 已用这张做头像');
+3056 |         };
+3057 |         cell.appendChild(use);
+3058 | 
+3059 |         var del = document.createElement('div');
+3060 |         del.className = 'gallery-del';
+3061 |         del.innerText = '✕';
+3062 |         del.onclick = function (e) { e.stopPropagation(); deleteArtwork(idx); };
+3063 |         cell.appendChild(del);
+3064 |         grid.appendChild(cell);
+3065 |       });
+3066 |     }
+3067 | 
+3068 |     async function onArtFilesChange(e) {
+3069 |       var files = Array.prototype.slice.call(e.target.files || []);
+3070 |       if (!files.length) return;
+3071 |       showToast('正在压缩并存入画廊…');
+3072 |       for (var i = 0; i < files.length; i++) {
+3073 |         try {
+3074 |           var dataUrl = await compressImage(files[i], 1000);
+3075 |           activeCharacter.gallery.push({
+3076 |             id: Date.now() + Math.random(),
+3077 |             src: dataUrl,
+3078 |             caption: files[i].name,
+3079 |             cat: galleryUploadCat
+3080 |           });
+3081 |         } catch (err) {
+3082 |           showToast('有图片处理失败：' + err.message);
+3083 |         }
+3084 |       }
+3085 |       e.target.value = '';
+3086 |       renderGalleryUI();
+3087 |       persistAllData(false, true);
+3088 |       showToast('✦ 已存入「' + catLabel(galleryUploadCat) + '」');
+3089 |     }
+3090 | 
+3091 |     function deleteArtwork(idx) {
+3092 |       activeCharacter.gallery.splice(idx, 1);
+3093 |       renderGalleryUI();
+3094 |       persistAllData(false, true);
+3095 |       showToast('已移除该稿件');
+3096 |     }
+3097 |     // ---------- V3 样式 ----------
+3098 |     function injectV3Styles() {
+3099 |       if (document.getElementById('atelier-v3-style')) return;
+3100 |       var s = document.createElement('style');
+3101 |       s.id = 'atelier-v3-style';
+3102 |       s.textContent = [
+3103 |         '.gallery-cat-bar{display:flex;flex-direction:column;gap:8px;margin-bottom:10px;}',
+3104 |         '.gallery-pick-row{display:flex;gap:8px;align-items:center;}',
+3105 |         '.gallery-cat-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;}',
+3106 |         '.cat-chip{flex-shrink:0;font-size:.72rem;padding:5px 11px;border-radius:999px;background:rgba(0,0,0,.05);color:var(--text-muted);cursor:pointer;white-space:nowrap;}',
+3107 |         '.cat-chip.active{background:var(--accent);color:#fff;}',
+3108 |         '.gallery-badge{position:absolute;left:6px;bottom:6px;font-size:.62rem;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.5);color:#fff;}',
+3109 |         '.gallery-use{position:absolute;right:6px;bottom:6px;font-size:.62rem;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.88);color:#333;cursor:pointer;}',
+3110 |         '.wb-form{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:rgba(0,0,0,.03);margin-top:8px;}',
+3111 |         '.wb-entry{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.75);border:1px solid var(--card-border);display:flex;flex-direction:column;gap:5px;}',
+3112 |         '.wb-entry-head{display:flex;align-items:center;gap:8px;}',
+3113 |         '.wb-title{font-size:.82rem;font-weight:600;}',
+3114 |         '.wb-kw{display:inline-block;font-size:.62rem;padding:1px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);margin:0 4px 3px 0;}',
+3115 |         '.wb-tools{margin-left:auto;display:flex;gap:8px;font-size:.72rem;color:var(--text-muted);}',
+3116 |         '.wb-tools span{cursor:pointer;}',
+3117 |         '.wb-content{font-size:.72rem;color:var(--text-muted);line-height:1.6;max-height:3.4em;overflow:hidden;}',
+3118 |         '.pomo-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;}',
+3119 |         '.pomo-ring{position:relative;width:210px;height:210px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:conic-gradient(var(--accent) 0deg, rgba(0,0,0,.07) 0deg);}',
+3120 |         '.pomo-inner{position:absolute;inset:11px;border-radius:50%;background:rgb(var(--card-bg-base));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;}',
+3121 |         '.pomo-avatar{width:62px;height:62px;border-radius:50%;object-fit:cover;background:#eee;}',
+3122 |         '.pomo-time{font-family:var(--font-serif);font-size:1.9rem;font-weight:600;color:var(--accent);line-height:1;}',
+3123 |         '.pomo-breathe{animation:pomoBreathe 4.5s ease-in-out infinite;}',
+3124 |         '@keyframes pomoBreathe{0%,100%{transform:scale(1);}50%{transform:scale(1.045);}}',
+3125 |         '.pomo-chips{display:flex;gap:6px;}',
+3126 |         '.pomo-stats{font-size:.7rem;color:var(--text-muted);}',
+3127 |         '.pomo-line{font-size:.8rem;color:var(--text-main);font-style:italic;text-align:center;min-height:2.8em;line-height:1.7;padding:0 10px;}',
+3128 |         '.pomo-custom{display:flex;flex-direction:column;gap:6px;width:100%;padding:12px;border-radius:14px;background:rgba(0,0,0,.03);margin-top:6px;}'
+3129 |       ].join('\n');
+3130 |       document.head.appendChild(s);
+3131 |     }
+3132 | 
+3133 |     // ---------- 世界书条目 ----------
+3134 |     var wbEditingId = null;
+3135 | 
+3136 |     function injectWorldbookUI() {
+3137 |       injectV3Styles();
+3138 |       if (document.getElementById('wb-entry-list')) return;
+3139 |       var ta = document.getElementById('prompt-worldbook');
+3140 |       if (!ta) return;
+3141 |       var box = ta.closest('.attr-box');
+3142 |       if (!box) return;
+3143 |       var wrap = document.createElement('div');
+3144 |       wrap.className = 'attr-box';
+3145 |       wrap.innerHTML = '<div class="section-title" style="margin-top:4px;"><span>世界观条目（命中关键词才注入）</span></div>'
+3146 |         + '<div id="wb-entry-list" style="display:flex;flex-direction:column;gap:8px;"></div>'
+3147 |         + '<div class="wb-form">'
+3148 |         + '<input type="text" class="form-input" id="wb-title" placeholder="条目标题，例：北境雪原" style="font-size:.76rem;">'
+3149 |         + '<input type="text" class="form-input" id="wb-keywords" placeholder="触发关键词，逗号分隔，例：雪,北境,荒原" style="font-size:.76rem;">'
+3150 |         + '<textarea class="bio-area" id="wb-content" placeholder="这条世界法则的具体内容…" style="min-height:72px;"></textarea>'
+3151 |         + '<label style="display:flex;align-items:center;gap:6px;font-size:.72rem;color:var(--text-muted);"><input type="checkbox" id="wb-always"> 常驻（对话里一直生效）</label>'
+3152 |         + '<div style="display:flex;gap:8px;">'
+3153 |         + '<button class="small-btn" id="wb-save-btn" style="font-size:.74rem;">＋ 添加条目</button>'
+3154 |         + '<button class="small-btn" id="wb-cancel-btn" style="font-size:.74rem;background:rgba(0,0,0,.06);color:var(--text-main);display:none;">取消编辑</button>'
+3155 |         + '</div></div>';
+3156 |       box.parentNode.insertBefore(wrap, box.nextSibling);
+3157 |       document.getElementById('wb-save-btn').onclick = saveWorldbookEntry;
+3158 |       document.getElementById('wb-cancel-btn').onclick = function () { wbEditingId = null; fillWbForm(null); };
+3159 |     }
+3160 | 
+3161 |     function fillWbForm(entry) {
+3162 |       document.getElementById('wb-title').value = entry ? entry.title || '' : '';
+3163 |       document.getElementById('wb-keywords').value = entry ? (entry.keywords || []).join(',') : '';
+3164 |       document.getElementById('wb-content').value = entry ? entry.content || '' : '';
+3165 |       document.getElementById('wb-always').checked = !!(entry && entry.always);
+3166 |       document.getElementById('wb-save-btn').innerText = entry ? '保存修改 ✦' : '＋ 添加条目';
+3167 |       document.getElementById('wb-cancel-btn').style.display = entry ? '' : 'none';
+3168 |     }
+3169 | 
+3170 |     function saveWorldbookEntry() {
+3171 |       var title = document.getElementById('wb-title').value.trim();
+3172 |       var kw = document.getElementById('wb-keywords').value.split(/[,，、\s]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+3173 |       var content = document.getElementById('wb-content').value.trim();
+3174 |       var always = document.getElementById('wb-always').checked;
+3175 |       if (!title) return showToast('先给条目起个标题');
+3176 |       if (!content) return showToast('条目内容是空的');
+3177 |       var list = ensureWorldbook(activeCharacter);
+3178 |       if (wbEditingId) {
+3179 |         var e = list.filter(function (x) { return x.id === wbEditingId; })[0];
+3180 |         if (e) { e.title = title; e.keywords = kw; e.content = content; e.always = always; }
+3181 |         showToast('✦ 条目已更新');
+3182 |       } else {
+3183 |         list.push({ id: Date.now() + Math.random(), title: title, keywords: kw, content: content, always: always, enabled: true });
+3184 |         showToast('✦ 条目已添加');
+3185 |       }
+3186 |       wbEditingId = null;
+3187 |       fillWbForm(null);
+3188 |       renderWorldbookUI();
+3189 |       persistAllData(false, true);
+3190 |     }
+3191 | 
+3192 |     function renderWorldbookUI() {
+3193 |       injectWorldbookUI();
+3194 |       var list = document.getElementById('wb-entry-list');
+3195 |       if (!list) return;
+3196 |       list.innerHTML = '';
+3197 |       var entries = ensureWorldbook(activeCharacter);
+3198 |       if (!entries.length) {
+3199 |         list.innerHTML = '<div style="font-size:.74rem;color:var(--text-muted);line-height:1.7;">还没有条目。长设定拆成多条，对话时只把命中的那几条交给模型，比整本塞进去省很多。</div>';
+3200 |         return;

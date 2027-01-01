@@ -1,0 +1,400 @@
+0001 | <!DOCTYPE html>
+0002 | <html lang="zh-CN">
+0003 | <head>
+0004 |   <meta charset="UTF-8">
+0005 |   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+0006 |   <title>OC Atelier · 数字生命工坊</title>
+0007 |   <style>
+0008 |     :root {
+0009 |       --bg-color: #f7f5f0;
+0010 |       --card-bg-base: 255, 255, 255;
+0011 |       --card-opacity: 0.88;
+0012 |       --card-blur: 20px;
+0013 |       --card-border: rgba(230, 226, 218, 0.75);
+0014 |       --accent: #4a6fa5;
+0015 |       --accent-soft: rgba(74, 111, 165, 0.12);
+0016 |       --text-main: #2b2d42;
+0017 |       --text-muted: #7b8092;
+0018 |       --font-serif: -apple-system, BlinkMacSystemFont, "Songti SC", "SimSun", "Noto Serif SC", serif;
+0019 |       --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+0020 |       --scrim-color: 0, 0, 0;
+0021 |       --scrim-opacity: 0;
+0022 |     }
+0023 | 
+0024 |     * {
+0025 |       box-sizing: border-box;
+0026 |       margin: 0;
+0027 |       padding: 0;
+0028 |       -webkit-tap-highlight-color: transparent;
+0029 |     }
+0030 | 
+0031 |     body {
+0032 |       background-color: var(--bg-color);
+0033 |       color: var(--text-main);
+0034 |       font-family: var(--font-sans);
+0035 |       min-height: 100vh;
+0036 |       padding: 14px 14px 80px;
+0037 |       display: flex;
+0038 |       flex-direction: column;
+0039 |       align-items: center;
+0040 |       position: relative;
+0041 |     }
+0042 | 
+0043 |     .global-wallpaper {
+0044 |       position: fixed;
+0045 |       top: 0;
+0046 |       left: 0;
+0047 |       width: 100vw;
+0048 |       height: 100vh;
+0049 |       background-size: cover;
+0050 |       background-position: center;
+0051 |       background-repeat: no-repeat;
+0052 |       z-index: -2;
+0053 |       transform: translateZ(0);
+0054 |       will-change: background-image;
+0055 |     }
+0056 | 
+0057 |     .global-scrim {
+0058 |       position: fixed;
+0059 |       top: 0;
+0060 |       left: 0;
+0061 |       width: 100vw;
+0062 |       height: 100vh;
+0063 |       background: rgba(var(--scrim-color), var(--scrim-opacity));
+0064 |       z-index: -1;
+0065 |       pointer-events: none;
+0066 |       transform: translateZ(0);
+0067 |       will-change: background;
+0068 |     }
+0069 | 
+0070 |     .container {
+0071 |       width: 100%;
+0072 |       max-width: 520px;
+0073 |       display: flex;
+0074 |       flex-direction: column;
+0075 |       gap: 14px;
+0076 |       position: relative;
+0077 |       z-index: 1;
+0078 |     }
+0079 | 
+0080 |     /* 顶部极简导航栏：汉堡菜单 + 当前 OC 名片 + 主题/导出入口 */
+0081 |     .top-bar {
+0082 |       display: flex;
+0083 |       justify-content: space-between;
+0084 |       align-items: center;
+0085 |       padding: 6px 4px;
+0086 |     }
+0087 | 
+0088 |     .nav-left-group {
+0089 |       display: flex;
+0090 |       align-items: center;
+0091 |       gap: 10px;
+0092 |     }
+0093 | 
+0094 |     .hamburger-btn {
+0095 |       width: 38px;
+0096 |       height: 38px;
+0097 |       border-radius: 12px;
+0098 |       background: rgba(var(--card-bg-base), var(--card-opacity));
+0099 |       border: 1px solid var(--card-border);
+0100 |       backdrop-filter: blur(var(--card-blur));
+0101 |       -webkit-backdrop-filter: blur(var(--card-blur));
+0102 |       display: flex;
+0103 |       flex-direction: column;
+0104 |       align-items: center;
+0105 |       justify-content: center;
+0106 |       gap: 4px;
+0107 |       cursor: pointer;
+0108 |       box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+0109 |       transition: transform 0.15s;
+0110 |     }
+0111 |     .hamburger-btn:active { transform: scale(0.92); }
+0112 |     .hamburger-btn span {
+0113 |       width: 18px;
+0114 |       height: 2px;
+0115 |       background: var(--text-main);
+0116 |       border-radius: 2px;
+0117 |       transition: all 0.2s;
+0118 |     }
+0119 | 
+0120 |     .brand-current-oc {
+0121 |       display: flex;
+0122 |       align-items: center;
+0123 |       gap: 8px;
+0124 |       cursor: pointer;
+0125 |     }
+0126 |     .brand-oc-avatar {
+0127 |       width: 32px;
+0128 |       height: 32px;
+0129 |       border-radius: 50%;
+0130 |       border: 1.5px solid var(--accent);
+0131 |       object-fit: cover;
+0132 |       background: #eee;
+0133 |     }
+0134 |     .brand-oc-name {
+0135 |       font-family: var(--font-serif);
+0136 |       font-size: 1.05rem;
+0137 |       font-weight: 600;
+0138 |       color: var(--text-main);
+0139 |       letter-spacing: 0.04em;
+0140 |     }
+0141 | 
+0142 |     .header-actions {
+0143 |       display: flex;
+0144 |       gap: 6px;
+0145 |     }
+0146 | 
+0147 |     .icon-btn {
+0148 |       background: rgba(var(--card-bg-base), var(--card-opacity));
+0149 |       backdrop-filter: blur(var(--card-blur));
+0150 |       -webkit-backdrop-filter: blur(var(--card-blur));
+0151 |       border: 1px solid var(--card-border);
+0152 |       color: var(--text-main);
+0153 |       padding: 6px 12px;
+0154 |       border-radius: 14px;
+0155 |       font-size: 0.78rem;
+0156 |       cursor: pointer;
+0157 |       box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+0158 |       transition: transform 0.15s;
+0159 |       display: flex;
+0160 |       align-items: center;
+0161 |       gap: 4px;
+0162 |     }
+0163 |     .icon-btn:active { transform: scale(0.95); }
+0164 | 
+0165 |     /* 微信/慧慧云风格：全屏侧边导航抽屉 */
+0166 |     .sidebar-overlay {
+0167 |       position: fixed;
+0168 |       top: 0;
+0169 |       left: 0;
+0170 |       width: 100vw;
+0171 |       height: 100vh;
+0172 |       background: rgba(0, 0, 0, 0.35);
+0173 |       backdrop-filter: blur(4px);
+0174 |       -webkit-backdrop-filter: blur(4px);
+0175 |       z-index: 1000;
+0176 |       display: none;
+0177 |       opacity: 0;
+0178 |       transition: opacity 0.25s ease;
+0179 |     }
+0180 |     .sidebar-overlay.active {
+0181 |       display: block;
+0182 |       opacity: 1;
+0183 |     }
+0184 | 
+0185 |     .sidebar-drawer {
+0186 |       position: fixed;
+0187 |       top: 0;
+0188 |       left: 0;
+0189 |       width: 270px;
+0190 |       max-width: 80vw;
+0191 |       height: 100vh;
+0192 |       background: rgba(var(--card-bg-base), 0.96);
+0193 |       backdrop-filter: blur(28px);
+0194 |       -webkit-backdrop-filter: blur(28px);
+0195 |       border-right: 1px solid var(--card-border);
+0196 |       z-index: 1001;
+0197 |       display: flex;
+0198 |       flex-direction: column;
+0199 |       justify-content: space-between;
+0200 |       transform: translateX(-100%);
+0201 |       transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+0202 |       box-shadow: 4px 0 24px rgba(0,0,0,0.08);
+0203 |       padding: 24px 16px 20px;
+0204 |     }
+0205 |     .sidebar-drawer.active {
+0206 |       transform: translateX(0);
+0207 |     }
+0208 | 
+0209 |     .sidebar-user-header {
+0210 |       display: flex;
+0211 |       align-items: center;
+0212 |       gap: 12px;
+0213 |       padding-bottom: 16px;
+0214 |       border-bottom: 1px solid var(--card-border);
+0215 |       cursor: pointer;
+0216 |     }
+0217 |     .sidebar-avatar {
+0218 |       width: 48px;
+0219 |       height: 48px;
+0220 |       border-radius: 50%;
+0221 |       border: 2px solid var(--accent);
+0222 |       object-fit: cover;
+0223 |       background: #eee;
+0224 |     }
+0225 |     .sidebar-user-meta {
+0226 |       display: flex;
+0227 |       flex-direction: column;
+0228 |       gap: 2px;
+0229 |       min-width: 0;
+0230 |     }
+0231 |     .sidebar-user-name {
+0232 |       font-size: 0.95rem;
+0233 |       font-weight: 600;
+0234 |       color: var(--text-main);
+0235 |       overflow: hidden;
+0236 |       text-overflow: ellipsis;
+0237 |       white-space: nowrap;
+0238 |     }
+0239 |     .sidebar-user-status {
+0240 |       font-size: 0.72rem;
+0241 |       color: var(--text-muted);
+0242 |     }
+0243 | 
+0244 |     /* 侧边导航菜单列表（仿微信/慧慧云菜单） */
+0245 |     .sidebar-menu-list {
+0246 |       display: flex;
+0247 |       flex-direction: column;
+0248 |       gap: 4px;
+0249 |       margin-top: 14px;
+0250 |       flex: 1;
+0251 |       overflow-y: auto;
+0252 |     }
+0253 | 
+0254 |     .sidebar-nav-item {
+0255 |       display: flex;
+0256 |       align-items: center;
+0257 |       gap: 12px;
+0258 |       padding: 11px 14px;
+0259 |       border-radius: 14px;
+0260 |       font-size: 0.86rem;
+0261 |       font-weight: 500;
+0262 |       color: var(--text-main);
+0263 |       cursor: pointer;
+0264 |       transition: all 0.15s;
+0265 |     }
+0266 |     .sidebar-nav-item:active {
+0267 |       background: var(--accent-soft);
+0268 |       transform: scale(0.98);
+0269 |     }
+0270 |     .sidebar-nav-item.active {
+0271 |       background: var(--accent);
+0272 |       color: #fff;
+0273 |     }
+0274 |     .sidebar-nav-item.active .nav-icon {
+0275 |       color: #fff;
+0276 |     }
+0277 |     .nav-icon {
+0278 |       font-size: 1.1rem;
+0279 |       width: 22px;
+0280 |       display: flex;
+0281 |       justify-content: center;
+0282 |     }
+0283 | 
+0284 |     /* 底部《 收起 按钮 */
+0285 |     .sidebar-footer {
+0286 |       border-top: 1px solid var(--card-border);
+0287 |       padding-top: 14px;
+0288 |     }
+0289 |     .sidebar-collapse-btn {
+0290 |       width: 100%;
+0291 |       display: flex;
+0292 |       align-items: center;
+0293 |       justify-content: center;
+0294 |       gap: 6px;
+0295 |       padding: 10px;
+0296 |       border-radius: 12px;
+0297 |       background: rgba(0,0,0,0.03);
+0298 |       border: 1px solid var(--card-border);
+0299 |       color: var(--text-muted);
+0300 |       font-size: 0.82rem;
+0301 |       cursor: pointer;
+0302 |       transition: all 0.15s;
+0303 |     }
+0304 |     .sidebar-collapse-btn:active { background: rgba(0,0,0,0.08); }
+0305 | 
+0306 |     /* 通用 Aru 质感磨砂卡片容器 */
+0307 |     .atelier-card {
+0308 |       background: rgba(var(--card-bg-base), var(--card-opacity));
+0309 |       border: 1px solid var(--card-border);
+0310 |       border-radius: 24px;
+0311 |       padding: 20px;
+0312 |       backdrop-filter: blur(var(--card-blur));
+0313 |       -webkit-backdrop-filter: blur(var(--card-blur));
+0314 |       box-shadow: 0 12px 36px rgba(0,0,0,0.03);
+0315 |       display: flex;
+0316 |       flex-direction: column;
+0317 |       gap: 16px;
+0318 |       transform: translateZ(0);
+0319 |     }
+0320 | 
+0321 |     /* 主视觉区（打开即见！大立绘 + 呼吸挂件 + 核心状态，告别冷冰冰三道杠） */
+0322 |     .hero-stage-card {
+0323 |       display: flex;
+0324 |       flex-direction: column;
+0325 |       align-items: center;
+0326 |       gap: 14px;
+0327 |       padding: 24px 18px 20px;
+0328 |       text-align: center;
+0329 |       position: relative;
+0330 |     }
+0331 | 
+0332 |     .hero-avatar-wrap {
+0333 |       position: relative;
+0334 |       width: 120px;
+0335 |       height: 120px;
+0336 |       border-radius: 50%;
+0337 |       border: 3px solid var(--accent);
+0338 |       padding: 3px;
+0339 |       cursor: pointer;
+0340 |       animation: floatBreath 4s ease-in-out infinite;
+0341 |       box-shadow: 0 8px 24px var(--accent-soft);
+0342 |       background: #fff;
+0343 |     }
+0344 |     .hero-avatar-wrap img {
+0345 |       width: 100%;
+0346 |       height: 100%;
+0347 |       border-radius: 50%;
+0348 |       object-fit: cover;
+0349 |     }
+0350 |     @keyframes floatBreath {
+0351 |       0%   { transform: translateY(0px) scale(1); }
+0352 |       50%  { transform: translateY(-7px) scale(1.02); }
+0353 |       100% { transform: translateY(0px) scale(1); }
+0354 |     }
+0355 | 
+0356 |     .hero-dialogue-bubble {
+0357 |       background: rgba(var(--card-bg-base), 0.95);
+0358 |       border: 1px solid var(--card-border);
+0359 |       border-radius: 18px;
+0360 |       padding: 10px 18px;
+0361 |       font-size: 0.85rem;
+0362 |       color: var(--text-main);
+0363 |       max-width: 90%;
+0364 |       box-shadow: 0 4px 14px rgba(0,0,0,0.03);
+0365 |       position: relative;
+0366 |       cursor: pointer;
+0367 |     }
+0368 |     .hero-dialogue-bubble::after {
+0369 |       content: '';
+0370 |       position: absolute;
+0371 |       top: -5px;
+0372 |       left: 50%;
+0373 |       transform: translateX(-50%) rotate(45deg);
+0374 |       width: 10px;
+0375 |       height: 10px;
+0376 |       background: rgba(var(--card-bg-base), 0.95);
+0377 |       border-left: 1px solid var(--card-border);
+0378 |       border-top: 1px solid var(--card-border);
+0379 |     }
+0380 | 
+0381 |     /* 快捷进入智能体大屏对话的唤起卡 */
+0382 |     .quick-chat-trigger-btn {
+0383 |       width: 100%;
+0384 |       background: var(--accent);
+0385 |       color: #fff;
+0386 |       border: none;
+0387 |       padding: 12px 18px;
+0388 |       border-radius: 16px;
+0389 |       font-size: 0.88rem;
+0390 |       font-weight: 600;
+0391 |       letter-spacing: 0.04em;
+0392 |       cursor: pointer;
+0393 |       display: flex;
+0394 |       align-items: center;
+0395 |       justify-content: center;
+0396 |       gap: 8px;
+0397 |       box-shadow: 0 4px 14px var(--accent-soft);
+0398 |       transition: transform 0.15s;
+0399 |     }
+0400 |     .quick-chat-trigger-btn:active { transform: scale(0.97); }

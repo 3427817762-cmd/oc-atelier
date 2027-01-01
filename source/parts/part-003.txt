@@ -1,0 +1,400 @@
+0801 |   <div class="sidebar-drawer" id="sidebar-drawer">
+0802 |     <div>
+0803 |       <div class="sidebar-user-header" onclick="switchNavSection('profile')">
+0804 |         <img class="sidebar-avatar" id="sidebar-user-avatar" src="" alt="OC Avatar">
+0805 |         <div class="sidebar-user-meta">
+0806 |           <span class="sidebar-user-name" id="sidebar-user-name">正在载入...</span>
+0807 |           <span class="sidebar-user-status" id="sidebar-user-status">✦ 当前陪伴角色</span>
+0808 |         </div>
+0809 |       </div>
+0810 | 
+0811 |       <div class="oc-roster-title">✦ 角色档案库</div>
+0812 |       <div class="oc-roster" id="oc-roster"></div>
+0813 |       <div class="oc-roster-add" onclick="addNewCharacter()">＋ 新建角色档案</div>
+0814 | 
+0815 |       <div class="sidebar-menu-list">
+0816 |         <div class="sidebar-nav-item active" onclick="switchNavSection('home')">
+0817 |           <span class="nav-icon">🏠</span>
+0818 |           <span>工坊首页 (主视觉)</span>
+0819 |         </div>
+0820 |         <div class="sidebar-nav-item" onclick="openChatModal()">
+0821 |           <span class="nav-icon">💬</span>
+0822 |           <span>智能体对话舱</span>
+0823 |         </div>
+0824 |         <div class="sidebar-nav-item" onclick="switchNavSection('profile')">
+0825 |           <span class="nav-icon">📋</span>
+0826 |           <span>基础设定档案</span>
+0827 |         </div>
+0828 |         <div class="sidebar-nav-item" onclick="switchNavSection('prompt')">
+0829 |           <span class="nav-icon">🧠</span>
+0830 |           <span>人设指令与世界观</span>
+0831 |         </div>
+0832 |         <div class="sidebar-nav-item" onclick="switchNavSection('story')">
+0833 |           <span class="nav-icon">📖</span>
+0834 |           <span>生平时间轴与小传</span>
+0835 |         </div>
+0836 |         <div class="sidebar-nav-item" onclick="switchNavSection('gallery')">
+0837 |           <span class="nav-icon">🎨</span>
+0838 |           <span>专属画廊稿件</span>
+0839 |         </div>
+0840 |         <div class="sidebar-nav-item" onclick="switchNavSection('relations')">
+0841 |           <span class="nav-icon">🕸️</span>
+0842 |           <span>社会羁绊图谱</span>
+0843 |         </div>
+0844 |         <div class="sidebar-nav-item" onclick="switchNavSection('companion')">
+0845 |           <span class="nav-icon">⏳</span>
+0846 |           <span>沉浸番茄钟专注</span>
+0847 |         </div>
+0848 |       </div>
+0849 |     </div>
+0850 | 
+0851 |     <div class="sidebar-footer">
+0852 |       <button class="sidebar-collapse-btn" onclick="closeSidebar()">
+0853 |         <span>《 收起</span>
+0854 |       </button>
+0855 |     </div>
+0856 |   </div>
+0857 | 
+0858 |   <div class="container">
+0859 |     <!-- 顶栏：告别死板三道杠，展示当前 OC 头像与名字 -->
+0860 |     <div class="top-bar">
+0861 |       <div class="nav-left-group">
+0862 |         <div class="hamburger-btn" onclick="openSidebar()" title="展开功能菜单">
+0863 |           <span></span>
+0864 |           <span></span>
+0865 |           <span></span>
+0866 |         </div>
+0867 |         <div class="brand-current-oc" onclick="openSidebar()">
+0868 |           <img class="brand-oc-avatar" id="top-bar-avatar" src="" alt="Avatar">
+0869 |           <span class="brand-oc-name" id="top-bar-name">OC Atelier</span>
+0870 |         </div>
+0871 |       </div>
+0872 |       <div class="header-actions">
+0873 |         <button class="icon-btn" onclick="openExportModal()">📦 搬迁</button>
+0874 |         <button class="icon-btn" onclick="toggleThemeDrawer()">🎨 壁纸</button>
+0875 |       </div>
+0876 |     </div>
+0877 | 
+0878 |     <!-- ================= 模块 1: 工坊首页 (打开即见上次选择的 OC，拒绝单调) ================= -->
+0879 |     <div class="tab-content active" id="tab-home">
+0880 |       <div class="atelier-card hero-stage-card">
+0881 |         <!-- 呼吸桌宠展台 -->
+0882 |         <div class="hero-avatar-wrap" id="hero-avatar-wrap" onclick="pokeHeroAvatar()">
+0883 |           <img id="hero-avatar-img" src="" alt="Hero Avatar">
+0884 |         </div>
+0885 | 
+0886 |         <div class="hero-dialogue-bubble" id="hero-dialogue-bubble" onclick="pokeHeroAvatar()">
+0887 |           “今天也在好好生活吗？我就在这里陪你。”
+0888 |         </div>
+0889 | 
+0890 |         <!-- 角色主铭牌与金句 -->
+0891 |         <div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
+0892 |           <h2 style="font-family:var(--font-serif); font-size:1.4rem;" id="hero-title-name">角色代号</h2>
+0893 |           <p style="font-style:italic; font-size:0.85rem; color:var(--text-muted);" id="hero-title-quote">“在荒原上等待一场迟来的雪。”</p>
+0894 |         </div>
+0895 | 
+0896 |         <!-- 一键展开智能体大屏对话舱 -->
+0897 |         <button class="quick-chat-trigger-btn" onclick="openChatModal()">
+0898 |           <span>💬 进入智能体对话舱</span>
+0899 |         </button>
+0900 |       </div>
+0901 | 
+0902 |       <!-- 首页快速概览：最近羁绊备忘 -->
+0903 |       <div class="atelier-card">
+0904 |         <div class="section-title">
+0905 |           <span>🔖 羁绊备忘 (最近印记)</span>
+0906 |           <button class="small-btn" onclick="openChatModal()" style="font-size:0.72rem;">去对话提炼 ✦</button>
+0907 |         </div>
+0908 |         <div class="memory-memo-list" id="home-memory-memo-list">
+0909 |           <!-- 动态展示最近几条记忆 -->
+0910 |         </div>
+0911 |       </div>
+0912 |     </div>
+0913 | 
+0914 |     <!-- ================= 模块 2: 基础设定档案 ================= -->
+0915 |     <div class="tab-content" id="tab-profile">
+0916 |       <div class="atelier-card">
+0917 |         <div class="section-title">✦ 基础角色设定</div>
+0918 |         <div class="avatar-upload-row">
+0919 |           <img class="avatar-preview" id="avatar-preview" src="" alt="avatar">
+0920 |           <div style="display:flex; flex-direction:column; gap:6px; flex:1;">
+0921 |             <button class="small-btn" onclick="document.getElementById('avatar-file-input').click()" style="font-size:0.72rem; align-self:flex-start;">🖼 上传角色立绘</button>
+0922 |             <span style="font-size:0.66rem; color:var(--text-muted); line-height:1.5;">自动压缩到长边 720px 后存进档案，随备份一起搬迁</span>
+0923 |           </div>
+0924 |           <input type="file" id="avatar-file-input" accept="image/*" style="display:none;">
+0925 |         </div>
+0926 |         <div class="attr-box">
+0927 |           <span class="attr-label">角色姓名</span>
+0928 |           <input type="text" class="form-input" id="oc-name" placeholder="角色代号" oninput="onCurrentOcFieldChange()">
+0929 |         </div>
+0930 |         <div class="attr-box">
+0931 |           <span class="attr-label">代表性台词</span>
+0932 |           <input type="text" class="form-input" id="oc-quote" placeholder="台词标语" oninput="onCurrentOcFieldChange()">
+0933 |         </div>
+0934 |         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+0935 |           <div class="attr-box">
+0936 |             <span class="attr-label">生日</span>
+0937 |             <input type="text" class="form-input" id="attr-birthday" oninput="onCurrentOcFieldChange()">
+0938 |           </div>
+0939 |           <div class="attr-box">
+0940 |             <span class="attr-label">MBTI 性格</span>
+0941 |             <input type="text" class="form-input" id="attr-mbti" oninput="onCurrentOcFieldChange()">
+0942 |           </div>
+0943 |         </div>
+0944 |         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+0945 |           <div class="attr-box">
+0946 |             <span class="attr-label">身份职业</span>
+0947 |             <input type="text" class="form-input" id="attr-job" oninput="onCurrentOcFieldChange()">
+0948 |           </div>
+0949 |           <div class="attr-box">
+0950 |             <span class="attr-label">日常习惯/信物</span>
+0951 |             <input type="text" class="form-input" id="attr-habit" oninput="onCurrentOcFieldChange()">
+0952 |           </div>
+0953 |         </div>
+0954 |         <div class="attr-box">
+0955 |           <span class="attr-label">身世起源小传</span>
+0956 |           <textarea class="bio-area" id="oc-bio" oninput="onCurrentOcFieldChange()"></textarea>
+0957 |         </div>
+0958 |         <button class="small-btn" onclick="persistAllData(true, true)" style="align-self:flex-end;">保存档案 ✦</button>
+0959 |       </div>
+0960 |     </div>
+0961 | 
+0962 |     <!-- ================= 模块 3: 人设指令与世界书 (舒展排版，拒绝拥挤) ================= -->
+0963 |     <div class="tab-content" id="tab-prompt">
+0964 |       <div class="atelier-card">
+0965 |         <div class="section-title">
+0966 |           <span>✦ 智能体人设指令</span>
+0967 |           <button class="small-btn" onclick="compileAndCopyPrompt()" style="font-size:0.72rem;">📋 复制 Prompt</button>
+0968 |         </div>
+0969 |         <div class="attr-box">
+0970 |           <span class="attr-label">角色口吻与扮演指令</span>
+0971 |           <textarea class="bio-area" id="prompt-role-instruct" placeholder="指导 Agent 如何扮演该角色：语气口吻（冷淡/温和/傲娇）、自称、称呼 User 的方式..." oninput="onPromptFieldChange()"></textarea>
+0972 |         </div>
+0973 |         <div class="attr-box">
+0974 |           <span class="attr-label">预设准则与行为禁忌</span>
+0975 |           <textarea class="bio-area" id="prompt-preset-rules" placeholder="规定 Agent 绝不能做的事或固定行为模式..." oninput="onPromptFieldChange()"></textarea>
+0976 |         </div>
+0977 |         <div class="attr-box">
+0978 |           <div class="section-title" style="margin-top:4px;">
+0979 |             <span>世界观背景设定</span>
+0980 |             <button class="small-btn" onclick="document.getElementById('wb-file-input').click()" style="font-size:0.7rem; background:rgba(0,0,0,0.06); color:var(--text-main);">📥 导入文本</button>
+0981 |           </div>
+0982 |           <input type="file" id="wb-file-input" accept=".txt,.json,.md" style="display:none;">
+0983 |           <textarea class="bio-area" id="prompt-worldbook" placeholder="世界观、法则、势力阵营，供模型调阅..." oninput="onPromptFieldChange()"></textarea>
+0984 |         </div>
+0985 |       </div>
+0986 |     </div>
+0987 | 
+0988 |     <!-- ================= 模块 4: 生平与多章节故事 ================= -->
+0989 |     <div class="tab-content" id="tab-story">
+0990 |       <div class="atelier-card">
+0991 |         <div class="section-title">
+0992 |           <span>✦ 篇章故事卷宗</span>
+0993 |           <button class="small-btn" onclick="createNewChapter()" style="font-size:0.72rem;">+ 新建章节</button>
+0994 |         </div>
+0995 |         <div class="chapter-list-bar" id="chapter-list-bar"></div>
+0996 |         <input type="text" class="form-input" id="chapter-title" placeholder="章节标题" oninput="onChapterInput()">
+0997 |         <textarea class="bio-area" id="chapter-content" placeholder="沉浸书写长篇故事..." style="min-height:160px;" oninput="onChapterInput()"></textarea>
+0998 |         <div style="display:flex; justify-content:space-between; align-items:center;">
+0999 |           <span id="chapter-word-count" style="font-size:0.72rem; color:var(--text-muted);">字数统计: 0 字</span>
+1000 |           <button class="small-btn" onclick="deleteCurrentChapter()" style="background:rgba(196,77,77,0.1); color:#c44d4d;">删除此章节 ✕</button>
+1001 |         </div>
+1002 |       </div>
+1003 |     </div>
+1004 | 
+1005 |     <!-- ================= 模块 5: 专属画廊 ================= -->
+1006 |     <div class="tab-content" id="tab-gallery">
+1007 |       <div class="atelier-card">
+1008 |         <div class="section-title">✦ 专属稿件放置区</div>
+1009 |         <div class="gallery-grid" id="gallery-grid"></div>
+1010 |         <div class="add-artwork-box" id="add-art-btn" onclick="document.getElementById('art-file-input').click()">
+1011 |           <span style="font-size:1.4rem;">+</span>
+1012 |           <span>添加稿件</span>
+1013 |         </div>
+1014 |         <input type="file" id="art-file-input" accept="image/*" multiple style="display:none;">
+1015 |       </div>
+1016 |     </div>
+1017 | 
+1018 |     <!-- ================= 模块 6: 羁绊网 ================= -->
+1019 |     <div class="tab-content" id="tab-relations">
+1020 |       <div class="atelier-card">
+1021 |         <div class="section-title">✦ 社会交际与羁绊网</div>
+1022 |         <div class="relation-form">
+1023 |           <input type="text" class="form-input" id="rel-name" placeholder="对方名字 / 代号" style="font-size:0.78rem;">
+1024 |           <input type="text" class="form-input" id="rel-type" placeholder="关系（挚友 / 宿敌 / 导师…）" style="font-size:0.78rem;">
+1025 |           <input type="text" class="form-input" id="rel-note" placeholder="一句补充（可选）" style="font-size:0.78rem;">
+1026 |           <button class="small-btn" onclick="addRelation()" style="font-size:0.74rem;">+ 建立羁绊</button>
+1027 |         </div>
+1028 |         <div id="relation-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+1029 |       </div>
+1030 |     </div>
+1031 | 
+1032 |     <!-- ================= 模块 7: 番茄钟 ================= -->
+1033 |     <div class="tab-content" id="tab-companion">
+1034 |       <div class="atelier-card" style="align-items:center; text-align:center;">
+1035 |         <div class="section-title" style="width:100%;">✦ 沉浸专注</div>
+1036 |         <div style="font-family:var(--font-serif); font-size:3rem; font-weight:600; color:var(--accent);" id="timer-display">25:00</div>
+1037 |         <div id="timer-status" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px;">静候专注 · 准备就绪</div>
+1038 |         <div style="display:flex; gap:10px;">
+1039 |           <button class="small-btn" id="timer-start-btn" onclick="toggleTimer()" style="padding:10px 24px;">开始专注</button>
+1040 |           <button class="small-btn" onclick="resetTimer()" style="background:rgba(0,0,0,0.06); color:var(--text-main);">重置</button>
+1041 |         </div>
+1042 |       </div>
+1043 |     </div>
+1044 | 
+1045 |   </div>
+1046 | 
+1047 |   <!-- ================= 独立全屏智能体对话舱（支持 API 配置与连接测试） ================= -->
+1048 |   <div class="agent-chat-modal" id="agent-chat-modal">
+1049 |     <!-- 顶栏 -->
+1050 |     <div class="chat-modal-header">
+1051 |       <div class="chat-target-info">
+1052 |         <img class="chat-target-avatar" id="modal-chat-avatar" src="" alt="Avatar">
+1053 |         <div>
+1054 |           <div class="chat-target-name" id="modal-chat-name">角色名</div>
+1055 |           <div style="font-size:0.68rem; color:var(--text-muted);" id="modal-chat-status">智能体在线</div>
+1056 |         </div>
+1057 |       </div>
+1058 |       <div class="chat-modal-actions">
+1059 |         <button class="small-btn" onclick="triggerMemorySummarizeFromChat()" style="font-size:0.72rem; padding:4px 10px;">🔖 提炼备忘</button>
+1060 |         <button class="small-btn" onclick="toggleApiDrawer()" style="font-size:0.72rem; padding:4px 8px; background:rgba(0,0,0,0.05); color:var(--text-main);">⚙️ API</button>
+1061 |         <button class="small-btn" onclick="closeChatModal()" style="font-size:0.72rem; padding:4px 8px; background:none; color:var(--text-muted);">✕</button>
+1062 |       </div>
+1063 |     </div>
+1064 | 
+1065 |     <!-- API 与模型测试抽屉（参考 Aru 流程：填 Key + 测试连通性） -->
+1066 |     <div class="api-config-drawer" id="api-config-drawer">
+1067 |       <div style="display:flex; justify-content:space-between; align-items:center;">
+1068 |         <span style="font-size:0.76rem; font-weight:600;">大模型接口配置 (OpenAI 兼容)</span>
+1069 |         <span class="api-status-tag" id="api-connection-status">未连接</span>
+1070 |       </div>
+1071 |       <input type="text" class="form-input" id="api-base-url" placeholder="API 端点 (例: https://api.deepseek.com/v1)" style="font-size:0.76rem;">
+1072 |       <input type="password" class="form-input" id="api-key-input" placeholder="API 密钥 (sk-...)" style="font-size:0.76rem;">
+1073 |       <div style="display:flex; gap:8px;">
+1074 |         <input type="text" class="form-input" id="api-model-input" placeholder="模型名 (例: deepseek-chat)" style="flex:1; font-size:0.76rem;">
+1075 |         <button class="small-btn" onclick="testApiConnection()" style="font-size:0.75rem; white-space:nowrap;">⚡ 测试连接</button>
+1076 |       </div>
+1077 |     </div>
+1078 | 
+1079 |     <!-- 消息对话流 -->
+1080 |     <div class="chat-stream-viewport" id="chat-stream-viewport"></div>
+1081 | 
+1082 |     <!-- 底部输入框 -->
+1083 |     <div class="chat-bottom-input-bar">
+1084 |       <input type="text" class="chat-main-input" id="chat-main-input" placeholder="与 TA 对话..." onkeydown="if(event.key==='Enter') sendAgentMessageFromModal()">
+1085 |       <button class="chat-send-action-btn" onclick="sendAgentMessageFromModal()">发送</button>
+1086 |     </div>
+1087 |   </div>
+1088 | 
+1089 |   <!-- 搬迁导出弹窗 -->
+1090 |   <div id="export-modal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.4); z-index:9999; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); align-items:center; justify-content:center; padding:16px;">
+1091 |     <div class="atelier-card" style="width:100%; max-width:380px; background:#fff; gap:12px;">
+1092 |       <div style="display:flex; justify-content:space-between; align-items:center;">
+1093 |         <span style="font-weight:600; font-size:0.95rem;">📦 搬迁导出与分享</span>
+1094 |         <span style="cursor:pointer;" onclick="closeExportModal()">✕</span>
+1095 |       </div>
+1096 |       <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+1097 |         <button class="small-btn" onclick="exportAsTxt()" style="background:#f5f5f5; color:#333; padding:12px 6px;">📄 TXT 文本</button>
+1098 |         <button class="small-btn" onclick="exportAsWord()" style="background:#f5f5f5; color:#333; padding:12px 6px;">📝 Word 格式</button>
+1099 |         <button class="small-btn" onclick="window.print()" style="background:#f5f5f5; color:#333; padding:12px 6px;">📑 PDF 打印</button>
+1100 |         <button class="small-btn" onclick="exportAsJson()" style="background:#f5f5f5; color:#333; padding:12px 6px;">💾 全量备份包</button>
+1101 |       </div>
+1102 |     </div>
+1103 |   </div>
+1104 | 
+1105 |   <div class="toast" id="toast">已保存</div>
+1106 | 
+1107 |   <script>
+1108 |     // ============================================================
+1109 |     // 全局数据核心结构
+1110 |     // ============================================================
+1111 |     let universeData = {
+1112 |       activeId: 'oc_1',
+1113 |       characters: [
+1114 |         {
+1115 |           id: 'oc_1',
+1116 |           name: '陈',
+1117 |           quote: '“在这片荒原上，我们在等一场迟来的雪。”',
+1118 |           birthday: '11月14日',
+1119 |           mbti: 'INFP',
+1120 |           job: '遗迹标本记录员',
+1121 |           habit: '随身携带干枯的松针',
+1122 |           bio: '寡言但感知极其敏锐，讨厌嘈杂的城市，喜欢在雨后清晨收集空气中的气味切片。',
+1123 |           avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
+1124 |           gallery: [],
+1125 |           memoryVault: [
+1126 |             { id: 1, time: '初遇纪元', summary: '在荒原边缘相遇，互换了旅途信物，定下初雪之约。' }
+1127 |           ],
+1128 |           chatHistory: [
+1129 |             { role: 'agent', text: '今天吹冷风了吗？快进来暖和一下。' }
+1130 |           ],
+1131 |           promptConfig: {
+1132 |             roleInstruction: '扮演陈。保持INFP的内敛感知与温柔，说话简短但充满诗意与画面感。',
+1133 |             presetRules: '1. 随身携带松针信物。\n2. 绝不以冷冰冰的AI口吻对话。',
+1134 |             worldBook: '所处世界为旧纪元崩坏后的荒原世界，空气中留存有古代器物的记忆切片。'
+1135 |           },
+1136 |           story: {
+1137 |             chapters: [
+1138 |               { id: 1, title: '序章 · 迟来的初雪', content: '风从北方的裂谷吹过来，带来第一缕寒意...' }
+1139 |             ]
+1140 |           }
+1141 |         }
+1142 |       ],
+1143 |       apiConfig: {
+1144 |         baseUrl: 'https://api.deepseek.com/v1',
+1145 |         apiKey: '',
+1146 |         model: 'deepseek-chat',
+1147 |         status: 'untested'
+1148 |       },
+1149 |       theme: {
+1150 |         bg: '#f7f5f0',
+1151 |         accent: '#4a6fa5',
+1152 |         text: '#2b2d42',
+1153 |         opacity: '0.88',
+1154 |         blur: '20',
+1155 |         scrim: '0',
+1156 |         wallpaper: ''
+1157 |       }
+1158 |     };
+1159 | 
+1160 |     let activeCharacter = universeData.characters[0];
+1161 |     let activeChapterId = 1;
+1162 | 
+1163 |     // ============================================================
+1164 |     // 侧边栏与主视觉导航
+1165 |     // ============================================================
+1166 |     function openSidebar() {
+1167 |       document.getElementById('sidebar-overlay').classList.add('active');
+1168 |       document.getElementById('sidebar-drawer').classList.add('active');
+1169 |     }
+1170 |     function closeSidebar() {
+1171 |       document.getElementById('sidebar-overlay').classList.remove('active');
+1172 |       document.getElementById('sidebar-drawer').classList.remove('active');
+1173 |     }
+1174 | 
+1175 |     function switchNavSection(sectionId) {
+1176 |       document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+1177 |       document.querySelectorAll('.sidebar-nav-item').forEach(item => item.classList.remove('active'));
+1178 | 
+1179 |       const target = document.getElementById('tab-' + sectionId);
+1180 |       if (target) target.classList.add('active');
+1181 | 
+1182 |       const navBtn = Array.from(document.querySelectorAll('.sidebar-nav-item')).find(el => el.getAttribute('onclick')?.includes(sectionId));
+1183 |       if (navBtn) navBtn.classList.add('active');
+1184 | 
+1185 |       closeSidebar();
+1186 |     }
+1187 | 
+1188 |     function renderHomeHero() {
+1189 |       const topAvatar = document.getElementById('top-bar-avatar');
+1190 |       const topName = document.getElementById('top-bar-name');
+1191 |       const heroAvatar = document.getElementById('hero-avatar-img');
+1192 |       const heroTitle = document.getElementById('hero-title-name');
+1193 |       const heroQuote = document.getElementById('hero-title-quote');
+1194 |       const sidebarAvatar = document.getElementById('sidebar-user-avatar');
+1195 |       const sidebarName = document.getElementById('sidebar-user-name');
+1196 | 
+1197 |       const avatarSrc = activeCharacter.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80';
+1198 |       topAvatar.src = avatarSrc;
+1199 |       topName.innerText = activeCharacter.name;
+1200 |       heroAvatar.src = avatarSrc;

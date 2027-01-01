@@ -1,0 +1,182 @@
+4801 |         var row4 = pmEl("div", "sheet-row");
+4802 |         row4.id = "pm-row-lines";
+4803 |         row4.appendChild(pmEl("span", "sheet-label", "台词（留空用默认，会随角色口吻）"));
+4804 |         [["start", "开始时说…"], ["mid", "过半时说…"], ["near", "最后一分钟说…"], ["done", "完成时说…"]].forEach(function (pair) {
+4805 |           var inp = pmEl("input", "form-input");
+4806 |           inp.type = "text";
+4807 |           inp.placeholder = pair[1];
+4808 |           inp.style.fontSize = ".78rem";
+4809 |           inp.value = cfgP.lines[pair[0]] || "";
+4810 |           inp.oninput = function () {
+4811 |             pomoCfg().lines[pair[0]] = inp.value;
+4812 |             persistAllData(false, false);
+4813 |           };
+4814 |           row4.appendChild(inp);
+4815 |         });
+4816 |         sh.appendChild(row4);
+4817 | 
+4818 |         var doneBtn = pmEl("button", "small-btn", "完成");
+4819 |         doneBtn.style.cssText = "width:100%;margin-top:6px;";
+4820 |         doneBtn.onclick = closePomoSheet;
+4821 |         sh.appendChild(doneBtn);
+4822 | 
+4823 |         document.body.appendChild(sh);
+4824 |         requestAnimationFrame(function () {
+4825 |           mask.classList.add("on");
+4826 |           sh.classList.add("on");
+4827 |         });
+4828 |       } catch (err) {
+4829 |         showToast("设置面板出错：" + ((err && err.message) || err));
+4830 |       }
+4831 |     }
+4832 | 
+4833 |     function closePomoSheet() {
+4834 |       var sh = document.getElementById("pomo-sheet");
+4835 |       var mk = document.getElementById("pomo-sheet-mask");
+4836 |       if (sh) sh.classList.remove("on");
+4837 |       if (mk) mk.classList.remove("on");
+4838 |     }
+4839 | 
+4840 |     function syncPomoSheet() {
+4841 |       ensurePomoSheet();
+4842 |       var sel = document.getElementById("pomo-char-select");
+4843 |       if (sel) {
+4844 |         sel.innerHTML = "";
+4845 |         universeData.characters.forEach(function (c) {
+4846 |           var o = document.createElement("option");
+4847 |           o.value = c.id;
+4848 |           o.textContent = c.name || "未命名";
+4849 |           if (c.id === universeData.activeId) o.selected = true;
+4850 |           sel.appendChild(o);
+4851 |         });
+4852 |       }
+4853 |       var cfgP = pomoCfg();
+4854 |       var chips = document.querySelectorAll("#pomo-duration-chips .sheet-chip");
+4855 |       Array.prototype.forEach.call(chips, function (x) {
+4856 |         x.classList.toggle("active", parseInt(x.getAttribute("data-sec"), 10) === (cfgP.focus || 25) * 60);
+4857 |       });
+4858 |       var mi = document.getElementById("pomo-minutes");
+4859 |       if (mi) mi.value = cfgP.focus || 25;
+4860 |       ["start", "mid", "near", "done"].forEach(function (k) {
+4861 |         var el = document.getElementById("pomo-line-" + k);
+4862 |         if (el) el.value = cfgP.lines[k] || "";
+4863 |       });
+4864 |       pomoPickBackground();
+4865 |     }
+4866 | 
+4867 |     function injectPomodoroUI() {
+4868 |       injectPomoV7Styles();
+4869 |       var tab = document.getElementById("tab-companion");
+4870 |       if (!tab) return;
+4871 |       if (document.getElementById("pomo-ring")) {
+4872 |         pomoRefreshUi();
+4873 |         applyPomodoroBackdrop();
+4874 |         return;
+4875 |       }
+4876 |       tab.innerHTML = "";
+4877 |       var stage = document.createElement("div");
+4878 |       stage.className = "pm-stage";
+4879 |       stage.innerHTML = "<div class=\"pm-backdrop\" id=\"pomo-backdrop\"></div>"
+4880 |         + "<div class=\"pm-veil\"></div>"
+4881 |         + "<button class=\"pm-exit\" id=\"pomo-exit\" title=\"退出全屏\">✕</button>"
+4882 |         + "<div class=\"pm-content\">"
+4883 |         + "<div class=\"pm-quote\" id=\"pomo-line\">“今天也在好好生活吗？我就在这里陪你。”</div>"
+4884 |         + "<div class=\"pm-ring-wrap\" id=\"pomo-ring\">"
+4885 |         + "<svg class=\"pm-ring\" viewBox=\"0 0 100 100\"><circle class=\"pm-ring-track\" cx=\"50\" cy=\"50\" r=\"45\"></circle><circle class=\"pm-ring-prog\" id=\"pomo-ring-prog\" cx=\"50\" cy=\"50\" r=\"45\"></circle></svg>"
+4886 |         + "<div class=\"pm-center\"><img class=\"pm-avatar\" id=\"pomo-avatar\" src=\"\" alt=\"avatar\"><div class=\"pm-time\" id=\"pomo-time\">25:00</div><div class=\"pm-phase\" id=\"pomo-phase\">待专注</div></div>"
+4887 |         + "</div>"
+4888 |         + "<div style=\"display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;\">"
+4889 |         + "<div class=\"pm-controls\"><button class=\"pm-primary\" id=\"pomo-btn\">开始</button><button class=\"pm-ghost\" id=\"pomo-reset\">重置</button></div>"
+4890 |         + "<div class=\"pm-stats\" id=\"pomo-stats\"></div>"
+4891 |         + "<div class=\"pm-toolbar\"><button class=\"pm-tool\" id=\"pomo-settings-btn\">⚙ 设置 · 背景</button></div>"
+4892 |         + "</div>"
+4893 |         + "</div>";
+4894 |       tab.appendChild(stage);
+4895 | 
+4896 |       document.getElementById("pomo-btn").onclick = pomoToggle;
+4897 |       document.getElementById("pomo-reset").onclick = pomoReset;
+4898 |       document.getElementById("pomo-exit").onclick = function () {
+4899 |         if (pomo.running) { clearInterval(pomo.timer); pomo.running = false; }
+4900 |         if (typeof closePomoSheet === "function") closePomoSheet();
+4901 |         switchNavSection("home");
+4902 |       };
+4903 |       document.getElementById("pomo-settings-btn").onclick = openPomoSheet;
+4904 | 
+4905 | 
+4906 |       var cfgP = pomoCfg();
+4907 |       if (!pomo.running) {
+4908 |         var f = cfgP.focus || 25;
+4909 |         pomo.total = f * 60; pomo.sec = f * 60; pomo.mode = "focus";
+4910 |       }
+4911 |       pomoRefreshUi();
+4912 |       applyPomodoroBackdrop();
+4913 |       if (pomo.running) document.getElementById("pomo-btn").innerText = "暂停";
+4914 |     }
+4915 | 
+4916 |     function pomoRefreshUi() {
+4917 |       var timeEl = document.getElementById("pomo-time");
+4918 |       if (!timeEl) return;
+4919 |       var m = Math.floor(pomo.sec / 60);
+4920 |       var s = pomo.sec % 60;
+4921 |       timeEl.innerText = (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+4922 |       var prog = document.getElementById("pomo-ring-prog");
+4923 |       if (prog) {
+4924 |         var ratio = pomo.total ? (pomo.total - pomo.sec) / pomo.total : 0;
+4925 |         var C = 2 * Math.PI * 45;
+4926 |         prog.style.strokeDasharray = C;
+4927 |         prog.style.strokeDashoffset = (C * (1 - ratio)).toFixed(2);
+4928 |       }
+4929 |       var st = pomoStats();
+4930 |       var statsEl = document.getElementById("pomo-stats");
+4931 |       if (statsEl) statsEl.innerText = "今天已专注 " + st.minutes + " 分钟 · " + st.sessions + " 次";
+4932 |       var ph = document.getElementById("pomo-phase");
+4933 |       if (ph) ph.innerText = pomo.mode === "break" ? (pomo.running ? "休息中" : "休息") : (pomo.running ? "专注中" : "待专注");
+4934 |       var av = document.getElementById("pomo-avatar");
+4935 |       if (av && !av.getAttribute("data-painted")) { paintAvatar(av, activeCharacter); av.setAttribute("data-painted", "1"); }
+4936 |     }
+4937 | 
+4938 |     function applyPomodoroBackdrop() {
+4939 |       var bg = document.getElementById("pomo-backdrop");
+4940 |       if (!bg) return;
+4941 |       var src = pomoBackdropSrc();
+4942 |       bg.style.backgroundImage = src ? "url(\"" + src + "\")" : "linear-gradient(160deg,#8aa0b8,#4d6579)";
+4943 |     }
+4944 | 
+4945 |     function pomoPickBackground() {
+4946 |       var box = document.getElementById("pomo-bg-picker");
+4947 |       if (!box) return;
+4948 |       var g = (activeCharacter.gallery || []).filter(function (it) { return it && it.src; });
+4949 |       if (!g.length) {
+4950 |         box.innerHTML = "<div style=\"font-size:.76rem;color:#5b6072;line-height:1.7;\">画廊还是空的。先去「专属画廊稿件」上传几张图，再回来挑一张当陪伴背景。</div>";
+4951 |         return;
+4952 |       }
+4953 |       box.innerHTML = "";
+4954 |       g.forEach(function (it) {
+4955 |         var cur = pomoBackdropSrc();
+4956 |         var cell = document.createElement("div");
+4957 |         cell.style.cssText = "width:58px;height:58px;border-radius:12px;overflow:hidden;cursor:pointer;border:2px solid " + (cur === it.src ? "var(--accent)" : "transparent") + ";";
+4958 |         var im = document.createElement("img");
+4959 |         im.src = it.src;
+4960 |         im.style.cssText = "width:100%;height:100%;object-fit:cover;";
+4961 |         cell.appendChild(im);
+4962 |         cell.onclick = function () {
+4963 |           activeCharacter.pomoBg = it.id;
+4964 |           persistAllData(false, true);
+4965 |           applyPomodoroBackdrop();
+4966 |           pomoPickBackground();
+4967 |         };
+4968 |         box.appendChild(cell);
+4969 |       });
+4970 |     }
+4971 | 
+4972 |     function injectCompanionSwitcher() { /* 已并入设置弹层 */ }
+4973 | 
+4974 |     window.addEventListener("DOMContentLoaded", function () {
+4975 |       try { loadAllData(); } catch (err) { reportInitError(err); }
+4976 |     });
+4977 | 
+4978 | 
+4979 |   </script>
+4980 | </body>
+4981 | </html>
+4982 | 

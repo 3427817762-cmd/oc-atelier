@@ -1,0 +1,400 @@
+3201 |       }
+3202 |       entries.forEach(function (e) {
+3203 |         var row = document.createElement('div');
+3204 |         row.className = 'wb-entry';
+3205 |         var head = document.createElement('div');
+3206 |         head.className = 'wb-entry-head';
+3207 |         var t = document.createElement('span');
+3208 |         t.className = 'wb-title';
+3209 |         t.innerText = e.title || '未命名条目';
+3210 |         head.appendChild(t);
+3211 |         if (e.always) {
+3212 |           var b1 = document.createElement('span');
+3213 |           b1.className = 'wb-kw';
+3214 |           b1.innerText = '常驻';
+3215 |           head.appendChild(b1);
+3216 |         }
+3217 |         if (e.enabled === false) {
+3218 |           var b2 = document.createElement('span');
+3219 |           b2.className = 'wb-kw';
+3220 |           b2.style.background = 'rgba(0,0,0,.08)';
+3221 |           b2.style.color = 'var(--text-muted)';
+3222 |           b2.innerText = '已停用';
+3223 |           head.appendChild(b2);
+3224 |         }
+3225 |         var tools = document.createElement('div');
+3226 |         tools.className = 'wb-tools';
+3227 |         var ed = document.createElement('span');
+3228 |         ed.innerText = '编辑';
+3229 |         ed.onclick = function () { wbEditingId = e.id; fillWbForm(e); };
+3230 |         tools.appendChild(ed);
+3231 |         var tg = document.createElement('span');
+3232 |         tg.innerText = e.enabled === false ? '启用' : '停用';
+3233 |         tg.onclick = function () {
+3234 |           e.enabled = e.enabled === false;
+3235 |           renderWorldbookUI();
+3236 |           persistAllData(false, true);
+3237 |         };
+3238 |         tools.appendChild(tg);
+3239 |         var dl = document.createElement('span');
+3240 |         dl.innerText = '删除';
+3241 |         dl.onclick = function () {
+3242 |           activeCharacter.worldbook = entries.filter(function (x) { return x.id !== e.id; });
+3243 |           if (wbEditingId === e.id) { wbEditingId = null; fillWbForm(null); }
+3244 |           renderWorldbookUI();
+3245 |           persistAllData(false, true);
+3246 |         };
+3247 |         tools.appendChild(dl);
+3248 |         head.appendChild(tools);
+3249 |         row.appendChild(head);
+3250 | 
+3251 |         if (e.keywords && e.keywords.length) {
+3252 |           var kwLine = document.createElement('div');
+3253 |           e.keywords.forEach(function (k) {
+3254 |             var sp = document.createElement('span');
+3255 |             sp.className = 'wb-kw';
+3256 |             sp.innerText = k;
+3257 |             kwLine.appendChild(sp);
+3258 |           });
+3259 |           row.appendChild(kwLine);
+3260 |         }
+3261 |         var c = document.createElement('div');
+3262 |         c.className = 'wb-content';
+3263 |         c.innerText = e.content;
+3264 |         row.appendChild(c);
+3265 |         list.appendChild(row);
+3266 |       });
+3267 |     }
+3268 | 
+3269 |     // 系统提示词：全局设定 + 命中条目一起给
+3270 |     function getCompiledSystemPrompt() {
+3271 |       var cfg = activeCharacter.promptConfig || {};
+3272 |       var picked = pickWorldbook(activeCharacter);
+3273 |       var parts = [];
+3274 |       if (cfg.worldBook && cfg.worldBook.trim()) parts.push('【全局设定】' + cfg.worldBook.trim());
+3275 |       picked.forEach(function (e) { parts.push('【' + (e.title || '条目') + '】' + e.content); });
+3276 |       var wbText = parts.length ? parts.join('\n') : '无附加世界法则。';
+3277 |       return '[角色核心设定 / Character Sheet]\n' +
+3278 |         '姓名: ' + (activeCharacter.name || '未命名') + '\n' +
+3279 |         '生日: ' + (activeCharacter.birthday || '未知') + '\n' +
+3280 |         '性格/MBTI: ' + (activeCharacter.mbti || '未知') + '\n' +
+3281 |         '身份/职业: ' + (activeCharacter.job || '旅人') + '\n' +
+3282 |         '核心信物/习惯: ' + (activeCharacter.habit || '无') + '\n' +
+3283 |         '代表性台词: ' + (activeCharacter.quote || '无') + '\n\n' +
+3284 |         '[背景生平小传]\n' + (activeCharacter.bio || '无') + '\n\n' +
+3285 |         '[角色口吻指令]\n' + (cfg.roleInstruction || '以第一人称自然入戏。') + '\n\n' +
+3286 |         '[行为准则预设]\n' + (cfg.presetRules || '无特殊禁忌。') + '\n\n' +
+3287 |         '[世界书背景]\n' + wbText;
+3288 |     }
+3289 | 
+3290 |     function safeRun(fn, name) {
+3291 |       try {
+3292 |         fn();
+3293 |       } catch (err) {
+3294 |         window.__atelierErrs = window.__atelierErrs || [];
+3295 |         window.__atelierErrs.push(name + ' → ' + ((err && err.message) || err));
+3296 |         try { console.error('[atelier] ' + name, err); } catch (e) {}
+3297 |       }
+3298 |     }
+3299 | 
+3300 |     function refreshAllUI() {
+3301 |       window.__atelierErrs = [];
+3302 |       safeRun(renderHomeHero, 'renderHomeHero');
+3303 |       safeRun(renderOcRoster, 'renderOcRoster');
+3304 |       safeRun(renderChaptersUI, 'renderChaptersUI');
+3305 |       safeRun(renderGalleryUI, 'renderGalleryUI');
+3306 |       safeRun(renderRelationsUI, 'renderRelationsUI');
+3307 |       safeRun(fillProfileForm, 'fillProfileForm');
+3308 |       safeRun(fillPromptForm, 'fillPromptForm');
+3309 |       safeRun(renderWorldbookUI, 'renderWorldbookUI');
+3310 |       safeRun(injectPomodoroUI, 'injectPomodoroUI');
+3311 |       if (window.__atelierErrs.length) {
+3312 |         reportInitError(new Error(window.__atelierErrs.join(' | ')));
+3313 |       }
+3314 |     }
+3315 |     // ---------- 番茄钟：角色参与的陪伴 ----------
+3316 |     var pomo = { sec: 25 * 60, total: 25 * 60, running: false, timer: null, mode: 'focus', lastLine: -1 };
+3317 | 
+3318 |     function pomoTodayKey() {
+3319 |       var d = new Date();
+3320 |       return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+3321 |     }
+3322 | 
+3323 |     function pomoStats() {
+3324 |       if (!activeCharacter.pomodoro) activeCharacter.pomodoro = { date: pomoTodayKey(), minutes: 0, sessions: 0 };
+3325 |       var p = activeCharacter.pomodoro;
+3326 |       if (p.date !== pomoTodayKey()) { p.date = pomoTodayKey(); p.minutes = 0; p.sessions = 0; }
+3327 |       return p;
+3328 |     }
+3329 | 
+3330 |     // 台词随角色设定变，而不是写死的四句
+3331 |     function pomoCfg() {
+3332 |       if (!activeCharacter.pomoCfg) activeCharacter.pomoCfg = {};
+3333 |       var c = activeCharacter.pomoCfg;
+3334 |       if (!c.focus) c.focus = 25;
+3335 |       if (!c.lines) c.lines = { start: '', mid: '', near: '', done: '' };
+3336 |       return c;
+3337 |     }
+3338 | 
+3339 |     function pomoLines(phase) {
+3340 |       var cfgP = pomoCfg();
+3341 |       var custom = cfgP.lines[phase];
+3342 |       if (custom && String(custom).trim()) return '“' + String(custom).trim() + '”';
+3343 |       var name = activeCharacter.name || 'TA';
+3344 |       var habit = activeCharacter.habit ? activeCharacter.habit : '';
+3345 |       var job = activeCharacter.job ? activeCharacter.job : '';
+3346 |       var pools = {
+3347 |         start: [
+3348 |           '“我坐在这边，不吵你。开始吧。”',
+3349 |           '“这段时里间只属于你。我陪着。”' + (habit ? '（' + habit + '）' : ''),
+3350 |           '“安静一会儿也好。慢慢来。”',
+3351 |           '“先把手机放下。我在看着你哦。”'
+3352 |         ],
+3353 |         mid: [
+3354 |           '“已经一半了。喝口水。”',
+3355 |           '“肩膀是不是绪了？深呼吸一次。”',
+3356 |           '“不用做得完美，先做完。”',
+3357 |           '“你不是一个人在磨了。”'
+3358 |         ],
+3359 |         near: [
+3360 |           '“快到了，再撐一下。”',
+3361 |           '“最后一点了，别停在这里。”',
+3362 |           '“我看得到你在努力。”'
+3363 |         ],
+3364 |         done: [
+3365 |           '“结束了。起来走走，看看远处的楼。”',
+3366 |           '“辛苦了' + (activeCharacter.name ? '，' + name + '记下了' : '') + '。”',
+3367 |           '“这一段时间，我们真的做完了。”',
+3368 |           '“去喝点水吧，我等你回来。”'
+3369 |         ],
+3370 |         rest: [
+3371 |           '“休息一下吧，别硬撐。”',
+3372 |           '“五分钟。看看窗外。”'
+3373 |         ]
+3374 |       };
+3375 |       var pool = pools[phase] || pools.start;
+3376 |       var i = Math.floor(Math.random() * pool.length);
+3377 |       return pool[i];
+3378 |     }
+3379 | 
+3380 |     function injectPomodoroUI() {
+3381 |       injectV3Styles();
+3382 |       var tab = document.getElementById('tab-companion');
+3383 |       if (!tab) return;
+3384 |       if (document.getElementById('pomo-ring')) { pomoRefreshUi(); return; }
+3385 |       tab.innerHTML = '';
+3386 |       var card = document.createElement('div');
+3387 |       card.className = 'atelier-card';
+3388 |       card.style.alignItems = 'center';
+3389 |       card.innerHTML = '<div class="section-title" style="width:100%;">✦ 沉浸专注</div>'
+3390 |         + '<div class="pomo-wrap">'
+3391 |         + '<div class="pomo-ring" id="pomo-ring">'
+3392 |         + '<div class="pomo-inner">'
+3393 |         + '<img class="pomo-avatar pomo-breathe" id="pomo-avatar" src="" alt="avatar">'
+3394 |         + '<div class="pomo-time" id="pomo-time">25:00</div>'
+3395 |         + '<div style="font-size:.64rem;color:var(--text-muted);" id="pomo-phase">专注中</div>'
+3396 |         + '</div></div>'
+3397 |         + '<div class="pomo-line" id="pomo-line">“今天也在好好生活吗？我就在这里陪你。”</div>'
+3398 |         + '<div class="pomo-chips">'
+3399 |         + '<div class="cat-chip" data-sec="900">15 分钟</div>'
+3400 |         + '<div class="cat-chip active" data-sec="1500">25 分钟</div>'
+3401 |         + '<div class="cat-chip" data-sec="2700">45 分钟</div>'
+3402 |         + '<div class="cat-chip" data-sec="300">5 分钟休息</div>'
+3403 |         + '</div>'
+3404 |         + '<div style="display:flex;gap:10px;">'
+3405 |         + '<button class="small-btn" id="pomo-btn" style="padding:10px 26px;">开始</button>'
+3406 |         + '<button class="small-btn" id="pomo-reset" style="background:rgba(0,0,0,.06);color:var(--text-main);">重置</button>'
+3407 |         + '</div>'
+3408 |         + '<div class="pomo-stats" id="pomo-stats"></div>'
+3409 |         + '<div class="pomo-bg-row"><button class="small-btn" id="pomo-bg-toggle" style="font-size:.74rem;">🖼 换一张陪伴背景</button></div>'
+3410 |         + '<div id="pomo-bg-picker" class="pomo-bg-picker" style="display:none;"></div>'
+3411 |         + '<div class="pomo-custom">'
+3412 |         + '<div style="display:flex;gap:8px;align-items:center;">'
+3413 |         + '<span style="font-size:.7rem;color:var(--text-muted);white-space:nowrap;">自定义时长</span>'
+3414 |         + '<input type="number" min="1" max="180" class="form-input" id="pomo-minutes" placeholder="分钟" style="font-size:.74rem;flex:1;">'
+3415 |         + '<button class="small-btn" id="pomo-apply-min" style="font-size:.72rem;white-space:nowrap;">应用</button>'
+3416 |         + '</div>'
+3417 |         + '<div style="font-size:.66rem;color:var(--text-muted);margin-top:4px;">台词（留空用默认，会随角色口吻）</div>'
+3418 |         + '<input type="text" class="form-input" id="pomo-line-start" placeholder="开始时说…" style="font-size:.72rem;">'
+3419 |         + '<input type="text" class="form-input" id="pomo-line-mid" placeholder="过半时说…" style="font-size:.72rem;">'
+3420 |         + '<input type="text" class="form-input" id="pomo-line-near" placeholder="最后一分钟说…" style="font-size:.72rem;">'
+3421 |         + '<input type="text" class="form-input" id="pomo-line-done" placeholder="完成时说…" style="font-size:.72rem;">'
+3422 |         + '</div>'
+3423 |         + '</div>';
+3424 |       tab.appendChild(card);
+3425 | 
+3426 |       var chips = card.querySelectorAll('.cat-chip');
+3427 |       Array.prototype.forEach.call(chips, function (c) {
+3428 |         c.onclick = function () {
+3429 |           if (pomo.running) return showToast('专注中，先暂停再改时长');
+3430 |           Array.prototype.forEach.call(chips, function (x) { x.classList.remove('active'); });
+3431 |           c.classList.add('active');
+3432 |           var sec = parseInt(c.getAttribute('data-sec'), 10);
+3433 |           pomo.total = sec;
+3434 |           pomo.sec = sec;
+3435 |           pomo.mode = sec === 300 ? 'break' : 'focus';
+3436 |           pomoRefreshUi();
+3437 |         };
+3438 |       });
+3439 |       document.getElementById('pomo-btn').onclick = pomoToggle;
+3440 |       document.getElementById('pomo-reset').onclick = pomoReset;
+3441 | 
+3442 |       var bgBtn = document.getElementById('pomo-bg-toggle');
+3443 |       if (bgBtn) {
+3444 |         bgBtn.onclick = function () {
+3445 |           var pk = document.getElementById('pomo-bg-picker');
+3446 |           if (!pk) return;
+3447 |           var show = pk.style.display === 'none';
+3448 |           pk.style.display = show ? 'flex' : 'none';
+3449 |           if (show) pomoPickBackground();
+3450 |         };
+3451 |       }
+3452 |       if (typeof applyPomodoroBackdrop === 'function') applyPomodoroBackdrop();
+3453 | 
+3454 |       var cfgP = pomoCfg();
+3455 |       var minInput = document.getElementById('pomo-minutes');
+3456 |       minInput.value = cfgP.focus || 25;
+3457 |       document.getElementById('pomo-apply-min').onclick = function () {
+3458 |         var v = parseInt(minInput.value, 10);
+3459 |         if (!v || v < 1 || v > 180) return showToast('填 1 到 180 之间的分钟数');
+3460 |         cfgP.focus = v;
+3461 |         if (!pomo.running) {
+3462 |           pomo.total = v * 60;
+3463 |           pomo.sec = pomo.total;
+3464 |           pomo.mode = 'focus';
+3465 |         }
+3466 |         Array.prototype.forEach.call(chips, function (x) { x.classList.remove('active'); });
+3467 |         persistAllData(false, true);
+3468 |         pomoRefreshUi();
+3469 |         showToast('✦ 专注时长设为 ' + v + ' 分钟');
+3470 |       };
+3471 | 
+3472 |       ['start', 'mid', 'near', 'done'].forEach(function (k) {
+3473 |         var el = document.getElementById('pomo-line-' + k);
+3474 |         if (!el) return;
+3475 |         el.value = cfgP.lines[k] || '';
+3476 |         el.oninput = function () {
+3477 |           pomoCfg().lines[k] = el.value;
+3478 |           persistAllData(false, false);
+3479 |         };
+3480 |       });
+3481 | 
+3482 |       var f = cfgP.focus || 25;
+3483 |       Array.prototype.forEach.call(chips, function (x) {
+3484 |         var sec = parseInt(x.getAttribute('data-sec'), 10);
+3485 |         if (sec === f * 60) x.classList.add('active');
+3486 |         else if (f !== 15 && f !== 25 && f !== 45) x.classList.remove('active');
+3487 |       });
+3488 | 
+3489 |       pomoRefreshUi();
+3490 |       if (pomo.running) {
+3491 |         document.getElementById('pomo-btn').innerText = '暂停';
+3492 |       }
+3493 |     }
+3494 | 
+3495 |     function pomoRefreshUi() {
+3496 |       var ring = document.getElementById('pomo-ring');
+3497 |       if (!ring) return;
+3498 |       var m = Math.floor(pomo.sec / 60);
+3499 |       var s = pomo.sec % 60;
+3500 |       document.getElementById('pomo-time').innerText = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+3501 |       var ratio = pomo.total ? (pomo.total - pomo.sec) / pomo.total : 0;
+3502 |       var deg = Math.round(ratio * 360);
+3503 |       ring.style.background = 'conic-gradient(var(--accent) ' + deg + 'deg, rgba(0,0,0,.07) ' + deg + 'deg)';
+3504 |       var st = pomoStats();
+3505 |       document.getElementById('pomo-stats').innerText = '今天已经专注 ' + st.minutes + ' 分钟 · ' + st.sessions + ' 次';
+3506 |       var ph = document.getElementById('pomo-phase');
+3507 |       if (ph) ph.innerText = pomo.mode === 'break' ? (pomo.running ? '休息中' : '休息') : (pomo.running ? '专注中' : '待专注');
+3508 |       var av = document.getElementById('pomo-avatar');
+3509 |       if (av && !av.getAttribute('data-painted')) { paintAvatar(av, activeCharacter); av.setAttribute('data-painted', '1'); }
+3510 |     }
+3511 | 
+3512 |     function pomoToggle() {
+3513 |       var btn = document.getElementById('pomo-btn');
+3514 |       if (!pomo.running) {
+3515 |         pomo.running = true;
+3516 |         btn.innerText = '暂停';
+3517 |         document.getElementById('pomo-line').innerText = pomoLines(pomo.mode === 'break' ? 'rest' : 'start');
+3518 |         var halfwayDone = false, nearDone = false;
+3519 |         pomo.timer = setInterval(function () {
+3520 |           pomo.sec--;
+3521 |           if (!halfwayDone && pomo.sec <= pomo.total / 2) {
+3522 |             halfwayDone = true;
+3523 |             if (pomo.mode !== 'break') document.getElementById('pomo-line').innerText = pomoLines('mid');
+3524 |           }
+3525 |           if (!nearDone && pomo.sec <= 60) {
+3526 |             nearDone = true;
+3527 |             if (pomo.mode !== 'break') document.getElementById('pomo-line').innerText = pomoLines('near');
+3528 |           }
+3529 |           if (pomo.sec <= 0) {
+3530 |             clearInterval(pomo.timer);
+3531 |             pomo.running = false;
+3532 |             btn.innerText = '开始';
+3533 |             pomo.sec = 0;
+3534 |             pomoRefreshUi();
+3535 |             pomoFinish();
+3536 |             return;
+3537 |           }
+3538 |           pomoRefreshUi();
+3539 |         }, 1000);
+3540 |       } else {
+3541 |         clearInterval(pomo.timer);
+3542 |         pomo.running = false;
+3543 |         btn.innerText = '继续';
+3544 |         pomoRefreshUi();
+3545 |       }
+3546 |     }
+3547 | 
+3548 |     function pomoReset() {
+3549 |       clearInterval(pomo.timer);
+3550 |       pomo.running = false;
+3551 |       pomo.sec = pomo.total;
+3552 |       var btn = document.getElementById('pomo-btn');
+3553 |       if (btn) btn.innerText = '开始';
+3554 |       pomoRefreshUi();
+3555 |     }
+3556 | 
+3557 |     function pomoFinish() {
+3558 |       if (pomo.mode === 'break') {
+3559 |         document.getElementById('pomo-line').innerText = '“休息够了，想继续就叫我一圈。”';
+3560 |         showToast('休息结束');
+3561 |         return;
+3562 |       }
+3563 |       var st = pomoStats();
+3564 |       st.minutes += Math.round(pomo.total / 60);
+3565 |       st.sessions += 1;
+3566 |       document.getElementById('pomo-line').innerText = pomoLines('done');
+3567 |       // 沉淀成一条弹绊记录，让首页能看到“我们一起熬过来的时间”
+3568 |       if (!activeCharacter.memoryVault) activeCharacter.memoryVault = [];
+3569 |       activeCharacter.memoryVault.unshift({
+3570 |         id: Date.now(),
+3571 |         time: new Date().toLocaleDateString(),
+3572 |         summary: '一起专注了 ' + Math.round(pomo.total / 60) + ' 分钟。'
+3573 |       });
+3574 |       renderHomeMemos();
+3575 |       pomoRefreshUi();
+3576 |       persistAllData(false, true);
+3577 |       showToast('🎉 完成一次专注，已记入弹绊备忘');
+3578 |     }
+3579 |     // ==== V3_PART4_END ====
+3580 | 
+3581 |     // ============================================================
+3582 |     // V4：设置页改列表 + 角色随心翻牌
+3583 |     // ============================================================
+3584 |     function injectV4Styles() {
+3585 |       if (document.getElementById('atelier-v4-style')) return;
+3586 |       var s = document.createElement('style');
+3587 |       s.id = 'atelier-v4-style';
+3588 |       s.textContent = [
+3589 |         '.ps-list{display:flex;flex-direction:column;border-radius:16px;overflow:hidden;background:rgba(var(--card-bg-base),.92);border:1px solid var(--card-border);}',
+3590 |         '.ps-row{display:flex;align-items:center;gap:12px;padding:15px 16px;cursor:pointer;border-bottom:1px solid rgba(0,0,0,.05);}',
+3591 |         '.ps-row:last-child{border-bottom:none;}',
+3592 |         '.ps-row:active{background:rgba(0,0,0,.04);}',
+3593 |         '.ps-icon{font-size:1.05rem;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:var(--accent-soft);flex-shrink:0;}',
+3594 |         '.ps-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}',
+3595 |         '.ps-title{font-size:.9rem;font-weight:600;color:var(--text-main);}',
+3596 |         '.ps-desc{font-size:.7rem;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+3597 |         '.ps-arrow{color:var(--text-muted);font-size:1.1rem;flex-shrink:0;}',
+3598 |         '.ps-detail{display:flex;flex-direction:column;gap:12px;}',
+3599 |         '.ps-detail-head{display:flex;align-items:center;gap:10px;padding:2px 4px 6px;}',
+3600 |         '.ps-back{font-size:.8rem;color:var(--accent);cursor:pointer;padding:4px 6px;}'

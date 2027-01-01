@@ -1,0 +1,400 @@
+3601 |         '.ps-detail-title{font-family:var(--font-serif);font-size:1rem;font-weight:600;}',
+3602 |         '.ps-detail-body textarea.bio-area{min-height:150px;font-size:.85rem;line-height:1.8;}'
+3603 |       ].join('\n');
+3604 |       document.head.appendChild(s);
+3605 |     }
+3606 | 
+3607 |     function buildPromptSettingsUI() {
+3608 |       injectV4Styles();
+3609 |       var tab = document.getElementById('tab-prompt');
+3610 |       if (!tab) return;
+3611 |       if (document.getElementById('prompt-settings-list')) return;
+3612 | 
+3613 |       var roleTa = document.getElementById('prompt-role-instruct');
+3614 |       var rulesTa = document.getElementById('prompt-preset-rules');
+3615 |       var wbTa = document.getElementById('prompt-worldbook');
+3616 |       if (!roleTa || !rulesTa || !wbTa) return;
+3617 | 
+3618 |       var boxRole = roleTa.closest('.attr-box');
+3619 |       var boxRules = rulesTa.closest('.attr-box');
+3620 |       var boxWb = wbTa.closest('.attr-box');
+3621 |       var entriesEl = document.getElementById('wb-entry-list');
+3622 |       var boxEntries = entriesEl ? entriesEl.closest('.attr-box') : null;
+3623 | 
+3624 |       tab.innerHTML = '';
+3625 | 
+3626 |       var list = document.createElement('div');
+3627 |       list.id = 'prompt-settings-list';
+3628 |       list.className = 'ps-list';
+3629 | 
+3630 |       var rows = [
+3631 |         { key: 'role', icon: '🎭', title: '智能体人设指令', desc: '口吻、自称、怎么称呼你' },
+3632 |         { key: 'rules', icon: '⚖️', title: '预设准则与禁忌', desc: 'TA 绝对不能做的事' },
+3633 |         { key: 'world', icon: '🌍', title: '世界观背景设定', desc: '世界法则与可触发条目' }
+3634 |       ];
+3635 | 
+3636 |       rows.forEach(function (r) {
+3637 |         var row = document.createElement('div');
+3638 |         row.className = 'ps-row';
+3639 |         row.innerHTML = '<span class="ps-icon">' + r.icon + '</span>'
+3640 |           + '<div class="ps-meta"><div class="ps-title">' + r.title + '</div>'
+3641 |           + '<div class="ps-desc">' + r.desc + '</div></div>'
+3642 |           + '<span class="ps-arrow">›</span>';
+3643 |         row.onclick = function () { openPromptSection(r.key); };
+3644 |         list.appendChild(row);
+3645 |       });
+3646 | 
+3647 |       var importRow = document.createElement('div');
+3648 |       importRow.className = 'ps-row';
+3649 |       importRow.innerHTML = '<span class="ps-icon">📥</span><div class="ps-meta"><div class="ps-title">一键粘贴导入</div><div class="ps-desc">整段设定粘进来，自动拆到上面三栏</div></div><span class="ps-arrow">›</span>';
+3650 |       importRow.onclick = function () { openPromptSection('import'); };
+3651 |       list.appendChild(importRow);
+3652 | 
+3653 |       var copyRow = document.createElement('div');
+3654 |       copyRow.className = 'ps-row';
+3655 |       copyRow.innerHTML = '<span class="ps-icon">📋</span><div class="ps-meta"><div class="ps-title">完整 Prompt 预览</div><div class="ps-desc">对话时真正发给模型的那段提示词</div></div><span class="ps-arrow">›</span>';
+3656 |       copyRow.onclick = function () { openPromptSection('copy'); };
+3657 |       list.appendChild(copyRow);
+3658 | 
+3659 |       var detail = document.createElement('div');
+3660 |       detail.id = 'prompt-settings-detail';
+3661 |       detail.className = 'ps-detail';
+3662 |       detail.style.display = 'none';
+3663 | 
+3664 |       var head = document.createElement('div');
+3665 |       head.className = 'ps-detail-head';
+3666 |       head.innerHTML = '<span id="ps-back" class="ps-back">‹ 返回</span><span id="ps-detail-title" class="ps-detail-title"></span>';
+3667 |       detail.appendChild(head);
+3668 | 
+3669 |       var body = document.createElement('div');
+3670 |       body.id = 'ps-detail-body';
+3671 |       body.className = 'ps-detail-body';
+3672 |       detail.appendChild(body);
+3673 | 
+3674 |       var panels = {};
+3675 |       ['role', 'rules', 'world'].forEach(function (k) {
+3676 |         var p = document.createElement('div');
+3677 |         p.style.display = 'none';
+3678 |         body.appendChild(p);
+3679 |         panels[k] = p;
+3680 |       });
+3681 | 
+3682 |       if (boxRole) panels.role.appendChild(boxRole);
+3683 |       if (boxRules) panels.rules.appendChild(boxRules);
+3684 |       if (boxWb) panels.world.appendChild(boxWb);
+3685 |       if (boxEntries) panels.world.appendChild(boxEntries);
+3686 | 
+3687 |       tab.appendChild(list);
+3688 |       tab.appendChild(detail);
+3689 | 
+3690 |       window.__psPanels = panels;
+3691 |       var back = document.getElementById('ps-back');
+3692 |       if (back) back.onclick = backToPromptList;
+3693 |     }
+3694 | 
+3695 |     function openPromptSection(key) {
+3696 |       var list = document.getElementById('prompt-settings-list');
+3697 |       var detail = document.getElementById('prompt-settings-detail');
+3698 |       var body = document.getElementById('ps-detail-body');
+3699 |       var panels = window.__psPanels || {};
+3700 |       var titles = {
+3701 |         role: '智能体人设指令',
+3702 |         rules: '预设准则与禁忌',
+3703 |         world: '世界观背景设定',
+3704 |         copy: '完整 Prompt（每轮对话发给模型的就是它）',
+3705 |         import: '一键粘贴导入'
+3706 |       };
+3707 |       if (!list || !detail || !body) return;
+3708 | 
+3709 |       if (key === 'import' && !panels.import) {
+3710 |         panels.import = document.createElement('div');
+3711 |         body.appendChild(panels.import);
+3712 |         window.__psPanels = panels;
+3713 |         buildImportPanel(panels.import);
+3714 |       }
+3715 | 
+3716 |       if (key === 'copy') {
+3717 |         var cp = panels.copy;
+3718 |         if (!cp) {
+3719 |           cp = document.createElement('div');
+3720 |           body.appendChild(cp);
+3721 |           panels.copy = cp;
+3722 |           window.__psPanels = panels;
+3723 |         }
+3724 |         cp.innerHTML = '';
+3725 |         var tip = document.createElement('div');
+3726 |         tip.style.cssText = 'font-size:.7rem;color:var(--text-muted);line-height:1.75;margin-bottom:10px;';
+3727 |         tip.innerText = '把「基础设定 + 人设指令 + 准则 + 命中的世界观条目」拼在一起，每一轮对话作为 system 提示词发给模型。改上面任何一栏，这里跟着变。';
+3728 |         cp.appendChild(tip);
+3729 | 
+3730 |         var ta = document.createElement('textarea');
+3731 |         ta.className = 'bio-area';
+3732 |         ta.readOnly = true;
+3733 |         ta.style.cssText = 'min-height:320px;font-size:.78rem;line-height:1.8;';
+3734 |         ta.value = getCompiledSystemPrompt();
+3735 |         cp.appendChild(ta);
+3736 | 
+3737 |         var btn = document.createElement('button');
+3738 |         btn.className = 'small-btn';
+3739 |         btn.style.cssText = 'align-self:flex-start;margin-top:10px;';
+3740 |         btn.innerText = '📋 复制这段文本';
+3741 |         btn.onclick = function () { copyText(ta.value); };
+3742 |         cp.appendChild(btn);
+3743 |       }
+3744 | 
+3745 |       Object.keys(panels).forEach(function (k) { panels[k].style.display = (k === key ? 'block' : 'none'); });
+3746 |       var t = document.getElementById('ps-detail-title');
+3747 |       if (t) t.innerText = titles[key] || '';
+3748 |       list.style.display = 'none';
+3749 |       detail.style.display = 'flex';
+3750 |     }
+3751 | 
+3752 |     function backToPromptList() {
+3753 |       var list = document.getElementById('prompt-settings-list');
+3754 |       var detail = document.getElementById('prompt-settings-detail');
+3755 |       if (list) list.style.display = 'flex';
+3756 |       if (detail) detail.style.display = 'none';
+3757 |     }
+3758 | 
+3759 |     // ---------- 角色随心翻牌 ----------
+3760 |     function injectCompanionSwitcher() {
+3761 |       injectV4Styles();
+3762 |       var tab = document.getElementById('tab-companion');
+3763 |       if (!tab) return;
+3764 |       var box = document.getElementById('companion-switcher');
+3765 |       if (!box) {
+3766 |         box = document.createElement('div');
+3767 |         box.id = 'companion-switcher';
+3768 |         box.className = 'atelier-card';
+3769 |         box.style.gap = '10px';
+3770 |         tab.insertBefore(box, tab.firstChild);
+3771 |       }
+3772 |       box.innerHTML = '';
+3773 | 
+3774 |       var title = document.createElement('div');
+3775 |       title.className = 'section-title';
+3776 |       title.innerHTML = '<span>🎴 角色随心翻牌</span>';
+3777 |       box.appendChild(title);
+3778 | 
+3779 |       var row = document.createElement('div');
+3780 |       row.style.cssText = 'display:flex;align-items:center;gap:10px;';
+3781 |       var av = document.createElement('img');
+3782 |       av.style.cssText = 'width:40px;height:40px;border-radius:50%;object-fit:cover;background:#eee;flex-shrink:0;';
+3783 |       row.appendChild(av);
+3784 |       paintAvatar(av, activeCharacter);
+3785 | 
+3786 |       var sel = document.createElement('select');
+3787 |       sel.className = 'form-input';
+3788 |       sel.style.cssText = 'flex:1;font-size:0.82rem;';
+3789 |       universeData.characters.forEach(function (c) {
+3790 |         var o = document.createElement('option');
+3791 |         o.value = c.id;
+3792 |         o.textContent = c.name || '未命名';
+3793 |         if (c.id === universeData.activeId) o.selected = true;
+3794 |         sel.appendChild(o);
+3795 |       });
+3796 |       sel.onchange = function () {
+3797 |         var id = sel.value;
+3798 |         universeData.activeId = id;
+3799 |         activeCharacter = universeData.characters.filter(function (c) { return c.id === id; })[0] || universeData.characters[0];
+3800 |         activeChapterId = activeCharacter.story.chapters[0].id;
+3801 |         var pa = document.getElementById('pomo-avatar');
+3802 |         if (pa) pa.removeAttribute('data-painted');
+3803 |         refreshAllUI();
+3804 |         persistAllData(false, true);
+3805 |         showToast('✦ 现在是 ' + activeCharacter.name + ' 陪着你');
+3806 |       };
+3807 |       row.appendChild(sel);
+3808 |       box.appendChild(row);
+3809 | 
+3810 |       var hint = document.createElement('div');
+3811 |       hint.style.cssText = 'font-size:0.68rem;color:var(--text-muted);line-height:1.6;';
+3812 |       hint.innerText = '换一位角色，番茄钟的立绘和台词会跟着换。';
+3813 |       box.appendChild(hint);
+3814 |     }
+3815 | 
+3816 |     function refreshAllUI() {
+3817 |       window.__atelierErrs = [];
+3818 |       safeRun(renderHomeHero, 'renderHomeHero');
+3819 |       safeRun(renderOcRoster, 'renderOcRoster');
+3820 |       safeRun(renderChaptersUI, 'renderChaptersUI');
+3821 |       safeRun(renderGalleryUI, 'renderGalleryUI');
+3822 |       safeRun(renderRelationsUI, 'renderRelationsUI');
+3823 |       safeRun(fillProfileForm, 'fillProfileForm');
+3824 |       safeRun(fillPromptForm, 'fillPromptForm');
+3825 |       safeRun(renderWorldbookUI, 'renderWorldbookUI');
+3826 |       safeRun(injectPomodoroUI, 'injectPomodoroUI');
+3827 |       safeRun(buildPromptSettingsUI, 'buildPromptSettingsUI');
+3828 |       safeRun(injectCompanionSwitcher, 'injectCompanionSwitcher');
+3829 |       safeRun(attachExpandButtons, 'attachExpandButtons');
+3830 |       safeRun(applyPomodoroBackdrop, 'applyPomodoroBackdrop');
+3831 |       if (window.__atelierErrs.length) {
+3832 |         reportInitError(new Error(window.__atelierErrs.join(' | ')));
+3833 |       }
+3834 |     }
+3835 |     // ---------- 复制（带兼容方案，避免点了没反应） ----------
+3836 |     function copyText(text) {
+3837 |       function done() { showToast('✦ 已复制到剪贴板'); }
+3838 |       function fallback() {
+3839 |         try {
+3840 |           var ta = document.createElement('textarea');
+3841 |           ta.value = text;
+3842 |           ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+3843 |           document.body.appendChild(ta);
+3844 |           ta.focus();
+3845 |           ta.select();
+3846 |           var ok = false;
+3847 |           try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+3848 |           document.body.removeChild(ta);
+3849 |           if (ok) done();
+3850 |           else showToast('复制被拦截，请长按选中文本后复制');
+3851 |         } catch (e) {
+3852 |           showToast('复制被拦截，请长按选中文本后复制');
+3853 |         }
+3854 |       }
+3855 |       try {
+3856 |         if (navigator.clipboard && navigator.clipboard.writeText) {
+3857 |           navigator.clipboard.writeText(text).then(done).catch(fallback);
+3858 |           return;
+3859 |         }
+3860 |       } catch (e) {}
+3861 |       fallback();
+3862 |     }
+3863 | 
+3864 |     function compileAndCopyPrompt() {
+3865 |       copyText(getCompiledSystemPrompt());
+3866 |     }
+3867 | 
+3868 |     // ============================================================
+3869 |     // V5：一键粘贴，自动拆到人设 / 准则 / 世界观
+3870 |     // ============================================================
+3871 |     function splitPastedText(raw) {
+3872 |       var text = String(raw || '').replace(/\r\n/g, '\n').trim();
+3873 |       if (!text) return { role: [], rules: [], world: [] };
+3874 | 
+3875 |       var blocks = text.split(/\n\s*\n+/).map(function (b) { return b.trim(); }).filter(Boolean);
+3876 |       if (blocks.length <= 1) {
+3877 |         blocks = text.split(/\n(?=\s*(?:#|\d+[.、]|[\u4e00-\u9fa5]{2,8}[:：]))/).map(function (b) { return b.trim(); }).filter(Boolean);
+3878 |       }
+3879 | 
+3880 |       var role = [], rules = [], world = [];
+3881 |       var kwRole = /(\u6027\u683c|\u53e3\u543b|\u8bed\u6c14|\u81ea\u79f0|\u79f0\u547c|\u8bf4\u8bdd|\u8bed\u8a00\u98ce\u683c|MBTI|\u4eba\u8bbe|\u626e\u6f14)/;
+3882 |       var kwRules = /(\u7981\u6b62|\u7edd\u4e0d|\u4e0d\u80fd|\u4e0d\u5f97|\u51c6\u5219|\u89c4\u5219|\u7981\u5fcc|\u5fc5\u987b|\u5e95\u7ebf|\u4e0d\u8981)/;
+3883 | 
+3884 |       blocks.forEach(function (b) {
+3885 |         var head = String(b.split('\n')[0] || '').replace(/^#+\s*/, '');
+3886 |         var probe = head + '\n' + b.slice(0, 90);
+3887 |         if (kwRules.test(probe)) { rules.push(b); return; }
+3888 |         if (kwRole.test(probe)) { role.push(b); return; }
+3889 |         world.push({ title: (head.replace(/[:：]\s*$/, '').slice(0, 24) || '设定条目'), content: b });
+3890 |       });
+3891 |       return { role: role, rules: rules, world: world };
+3892 |     }
+3893 | 
+3894 |     function buildImportPanel(container) {
+3895 |       container.innerHTML = '';
+3896 |       var tip = document.createElement('div');
+3897 |       tip.style.cssText = 'font-size:.7rem;color:var(--text-muted);line-height:1.75;margin-bottom:10px;';
+3898 |       tip.innerText = '把整段设定（人物介绍、性格、禁忌、世界观都行）粘进来，点「先看看」——它会按段落大致分到人设 / 准则 / 世界观三处，分错了你再手改。';
+3899 |       container.appendChild(tip);
+3900 | 
+3901 |       var ta = document.createElement('textarea');
+3902 |       ta.id = 'ps-import-text';
+3903 |       ta.className = 'bio-area';
+3904 |       ta.style.cssText = 'min-height:190px;font-size:.78rem;line-height:1.8;';
+3905 |       ta.placeholder = '在这里粘贴大段设定…';
+3906 |       container.appendChild(ta);
+3907 | 
+3908 |       var bar = document.createElement('div');
+3909 |       bar.style.cssText = 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;';
+3910 |       var b1 = document.createElement('button');
+3911 |       b1.className = 'small-btn';
+3912 |       b1.style.fontSize = '.74rem';
+3913 |       b1.innerText = '✂️ 先看看会拆成什么';
+3914 |       b1.onclick = previewPastedImport;
+3915 |       bar.appendChild(b1);
+3916 |       var b2 = document.createElement('button');
+3917 |       b2.className = 'small-btn';
+3918 |       b2.style.cssText = 'font-size:.74rem;background:rgba(0,0,0,.06);color:var(--text-main);';
+3919 |       b2.innerText = '✓ 写入到上面三栏';
+3920 |       b2.onclick = applyPastedImport;
+3921 |       bar.appendChild(b2);
+3922 |       container.appendChild(bar);
+3923 | 
+3924 |       var out = document.createElement('div');
+3925 |       out.id = 'ps-import-out';
+3926 |       out.style.cssText = 'margin-top:12px;display:flex;flex-direction:column;gap:8px;';
+3927 |       container.appendChild(out);
+3928 |     }
+3929 | 
+3930 |     function previewPastedImport() {
+3931 |       var out = document.getElementById('ps-import-out');
+3932 |       var ta = document.getElementById('ps-import-text');
+3933 |       if (!out || !ta) return;
+3934 |       out.innerHTML = '';
+3935 |       var r = splitPastedText(ta.value);
+3936 |       if (!r.role.length && !r.rules.length && !r.world.length) {
+3937 |         out.innerHTML = '<div style="font-size:.74rem;color:var(--text-muted);">没读到内容，先粘一段试试。</div>';
+3938 |         return;
+3939 |       }
+3940 |       var mk = function (label, arr) {
+3941 |         if (!arr.length) return;
+3942 |         var h = document.createElement('div');
+3943 |         h.style.cssText = 'font-size:.74rem;font-weight:600;color:var(--accent);margin-top:4px;';
+3944 |         h.innerText = label + '（' + arr.length + '）';
+3945 |         out.appendChild(h);
+3946 |         arr.forEach(function (item) {
+3947 |           var d = document.createElement('div');
+3948 |           d.style.cssText = 'font-size:.72rem;line-height:1.75;padding:9px 11px;border-radius:10px;background:rgba(0,0,0,.04);white-space:pre-wrap;max-height:7em;overflow:hidden;';
+3949 |           d.innerText = typeof item === 'string' ? item : (item.title + '：' + item.content);
+3950 |           out.appendChild(d);
+3951 |         });
+3952 |       };
+3953 |       mk('→ 人设指令', r.role);
+3954 |       mk('→ 准则与禁忌', r.rules);
+3955 |       mk('→ 世界观条目', r.world);
+3956 |     }
+3957 | 
+3958 |     function applyPastedImport() {
+3959 |       var ta = document.getElementById('ps-import-text');
+3960 |       if (!ta) return;
+3961 |       var r = splitPastedText(ta.value);
+3962 |       var total = r.role.length + r.rules.length + r.world.length;
+3963 |       if (!total) return showToast('没读到内容，先粘一段试试');
+3964 | 
+3965 |       if (!activeCharacter.promptConfig) activeCharacter.promptConfig = {};
+3966 |       var pc = activeCharacter.promptConfig;
+3967 | 
+3968 |       if (r.role.length) {
+3969 |         pc.roleInstruction = ((pc.roleInstruction || '').trim() ? pc.roleInstruction + '\n\n' : '') + r.role.join('\n\n');
+3970 |       }
+3971 |       if (r.rules.length) {
+3972 |         pc.presetRules = ((pc.presetRules || '').trim() ? pc.presetRules + '\n\n' : '') + r.rules.join('\n\n');
+3973 |       }
+3974 |       if (r.world.length) {
+3975 |         var list = ensureWorldbook(activeCharacter);
+3976 |         r.world.forEach(function (w) {
+3977 |           list.push({ id: Date.now() + Math.random(), title: w.title, keywords: [], content: w.content, always: true, enabled: true });
+3978 |         });
+3979 |       }
+3980 | 
+3981 |       fillPromptForm();
+3982 |       renderWorldbookUI();
+3983 |       persistAllData(false, true);
+3984 |       previewPastedImport();
+3985 |       showToast('✦ 已写入：人设 ' + r.role.length + ' 段 / 准则 ' + r.rules.length + ' 段 / 世界观 ' + r.world.length + ' 条');
+3986 |     }
+3987 | 
+3988 |     // ============================================================
+3989 |     // V6-1：可读性 + 长文全屏编辑
+3990 |     // ============================================================
+3991 |     function injectV6Styles() {
+3992 |       if (document.getElementById("atelier-v6-style")) return;
+3993 |       var s = document.createElement("style");
+3994 |       s.id = "atelier-v6-style";
+3995 |       var css = [
+3996 |         ":root{--text-muted:#4f5567;}",
+3997 |         ".ps-desc{font-size:.8rem;color:#565c6e;}",
+3998 |         ".ps-title{font-size:.96rem;}",
+3999 |         ".ps-detail-title{font-size:1.05rem;}",
+4000 |         ".ps-back{font-size:.86rem;}",

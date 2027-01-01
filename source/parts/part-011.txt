@@ -1,0 +1,400 @@
+4001 |         ".attr-label{font-size:.82rem;color:#3f4557;font-weight:600;}",
+4002 |         ".section-title{font-size:.94rem;color:#2f3444;}",
+4003 |         ".memory-memo-item div{font-size:.84rem !important;}",
+4004 |         ".wb-content{font-size:.8rem;color:#565c6e;}",
+4005 |         ".wb-kw{font-size:.7rem;}",
+4006 |         ".pomo-stats,.pomo-line,.gallery-badge,.gallery-use,.cat-chip{font-size:.78rem;}",
+4007 |         ".pomo-line{color:#3a4052;}",
+4008 |         "textarea.bio-area{min-height:220px;font-size:.9rem;line-height:1.9;padding:16px;border-radius:16px;}",
+4009 |         ".expand-btn{position:absolute;bottom:10px;right:10px;width:32px;height:32px;border-radius:10px;border:none;background:rgba(0,0,0,.10);color:#3f4557;font-size:1rem;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:3;}",
+4010 |         ".ta-wrap{position:relative;display:block;width:100%;}",
+4011 |         "textarea.bio-area{padding-bottom:42px;}",
+4012 |         ".expand-btn:active{background:rgba(0,0,0,.16);}",
+4013 |         "#long-editor{position:fixed;inset:0;z-index:10000;background:#fbfaf7;display:none;flex-direction:column;}",
+4014 |         "#long-editor .le-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid rgba(0,0,0,.07);background:#fff;}",
+4015 |         "#long-editor .le-title{font-family:var(--font-serif);font-size:.95rem;font-weight:600;flex:1;text-align:center;}",
+4016 |         "#long-editor .le-done{font-size:.88rem;color:var(--accent);font-weight:600;padding:6px 10px;cursor:pointer;}",
+4017 |         "#long-editor .le-fold{font-size:.86rem;color:#666;padding:6px 10px;cursor:pointer;}",
+4018 |         "#long-editor-text{flex:1;width:100%;border:none;outline:none;resize:none;padding:18px 18px 90px;font-size:1rem;line-height:2;background:transparent;color:#2b2d42;font-family:var(--font-sans);}",
+4019 |         "#long-editor .le-foot{padding:8px 18px;font-size:.74rem;color:#5b6072;border-top:1px solid rgba(0,0,0,.06);background:#fff;display:flex;justify-content:space-between;}"
+4020 |       ].join("\n");
+4021 |       s.textContent = css;
+4022 |       document.head.appendChild(s);
+4023 |     }
+4024 | 
+4025 |     var longEditorTarget = null;
+4026 | 
+4027 |     function ensureLongEditor() {
+4028 |       if (document.getElementById("long-editor")) return;
+4029 |       var ov = document.createElement("div");
+4030 |       ov.id = "long-editor";
+4031 |       ov.innerHTML = "<div class=\"le-head\"><span class=\"le-fold\" id=\"le-cancel\">取消</span><span class=\"le-title\" id=\"long-editor-title\">编辑</span><span class=\"le-done\" id=\"le-save\">完成</span></div><textarea id=\"long-editor-text\" spellcheck=\"false\"></textarea><div class=\"le-foot\"><span id=\"long-editor-count\">0 字</span><span>写完点「完成」</span></div>";
+4032 |       document.body.appendChild(ov);
+4033 |       var ta = document.getElementById("long-editor-text");
+4034 |       ta.addEventListener("input", function () {
+4035 |         document.getElementById("long-editor-count").innerText = ta.value.length + " 字";
+4036 |       });
+4037 |       document.getElementById("le-save").onclick = function () { closeLongEditor(true); };
+4038 |       document.getElementById("le-cancel").onclick = function () { closeLongEditor(false); };
+4039 |     }
+4040 | 
+4041 |     function openLongEditor(textareaId, title) {
+4042 |       injectV6Styles();
+4043 |       ensureLongEditor();
+4044 |       var src = document.getElementById(textareaId);
+4045 |       if (!src) return showToast("没找到要编辑的内容");
+4046 |       longEditorTarget = src;
+4047 |       var ta = document.getElementById("long-editor-text");
+4048 |       ta.value = src.value;
+4049 |       ta.readOnly = !!src.readOnly;
+4050 |       document.getElementById("long-editor-title").innerText = title || "编辑";
+4051 |       document.getElementById("long-editor-count").innerText = src.value.length + " 字";
+4052 |       document.getElementById("le-save").style.display = src.readOnly ? "none" : "";
+4053 |       document.getElementById("long-editor").style.display = "flex";
+4054 |       setTimeout(function () { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 60);
+4055 |     }
+4056 | 
+4057 |     function closeLongEditor(save) {
+4058 |       var ov = document.getElementById("long-editor");
+4059 |       var ta = document.getElementById("long-editor-text");
+4060 |       if (!ov) return;
+4061 |       if (save && longEditorTarget) {
+4062 |         longEditorTarget.value = ta.value;
+4063 |         try {
+4064 |           var ev = document.createEvent("Event");
+4065 |           ev.initEvent("input", true, true);
+4066 |           longEditorTarget.dispatchEvent(ev);
+4067 |         } catch (e) {}
+4068 |         showToast("✦ 已保存");
+4069 |       }
+4070 |       ov.style.display = "none";
+4071 |       longEditorTarget = null;
+4072 |     }
+4073 | 
+4074 |     function injectV8Styles() {
+4075 |       if (document.getElementById('atelier-v8-style')) return;
+4076 |       var s = document.createElement('style');
+4077 |       s.id = 'atelier-v8-style';
+4078 |       s.textContent = [
+4079 |         'textarea.bio-area{min-height:300px !important;font-size:.95rem !important;line-height:1.95 !important;}',
+4080 |         '#chapter-content{min-height:340px !important;}',
+4081 |         '#oc-bio{min-height:240px !important;}',
+4082 |         '.chapter-select{padding:12px 14px;border-radius:14px;background:rgb(var(--card-bg-base));border:1px solid var(--card-border);color:var(--text-main);}',
+4083 |         '.chapter-select:focus{outline:2px solid var(--accent);outline-offset:1px;}'
+4084 |       ].join('\n');
+4085 |       document.head.appendChild(s);
+4086 |     }
+4087 | 
+4088 |     function attachExpandButtons() {
+4089 |       injectV6Styles();
+4090 |       injectV8Styles();
+4091 |       var map = {
+4092 |         "oc-bio": "身世起源小传",
+4093 |         "prompt-role-instruct": "智能体人设指令",
+4094 |         "prompt-preset-rules": "预设准则与禁忌",
+4095 |         "prompt-worldbook": "世界观背景设定",
+4096 |         "chapter-content": "章节正文",
+4097 |         "wb-content": "世界观条目",
+4098 |         "ps-import-text": "粘贴设定"
+4099 |       };
+4100 |       Object.keys(map).forEach(function (id) {
+4101 |         var ta = document.getElementById(id);
+4102 |         if (!ta || ta.getAttribute("data-expand-bound")) return;
+4103 |         var wrap = document.createElement("div");
+4104 |         wrap.className = "ta-wrap";
+4105 |         ta.parentNode.insertBefore(wrap, ta);
+4106 |         wrap.appendChild(ta);
+4107 |         var b = document.createElement("button");
+4108 |         b.type = "button";
+4109 |         b.className = "expand-btn";
+4110 |         b.innerHTML = "⤢";
+4111 |         b.title = "放大编辑";
+4112 |         b.onclick = (function (tid, ttl) {
+4113 |           return function (e) { e.stopPropagation(); openLongEditor(tid, ttl); };
+4114 |         })(id, map[id]);
+4115 |         wrap.appendChild(b);
+4116 |         ta.setAttribute("data-expand-bound", "1");
+4117 |       });
+4118 |     }
+4119 | 
+4120 |     // ==== V6A_END ====
+4121 | 
+4122 |     // ============================================================
+4123 |     // V6-2：番茄钟背景图（取画廊稿件）
+4124 |     // ============================================================
+4125 |     function pomoBackdropSrc() {
+4126 |       if (activeCharacter.pomoNoBg) return "";
+4127 |       if (activeCharacter.pomoBgCustom) return activeCharacter.pomoBgCustom;
+4128 |       var g = (activeCharacter.gallery || []).filter(function (it) { return it && it.src; });
+4129 |       if (!g.length) return "";
+4130 |       if (activeCharacter.pomoBg) {
+4131 |         var hit = g.filter(function (it) { return it.id === activeCharacter.pomoBg; })[0];
+4132 |         if (hit) return hit.src;
+4133 |       }
+4134 |       return g[0].src;
+4135 |     }
+4136 | 
+4137 |     function applyPomodoroBackdrop() {
+4138 |       var card = document.querySelector('#tab-companion .pomo-wrap');
+4139 |       if (!card) return;
+4140 |       var src = pomoBackdropSrc();
+4141 |       var bg = document.getElementById('pomo-bg');
+4142 |       if (!src) {
+4143 |         if (bg) bg.remove();
+4144 |         card.style.backgroundImage = '';
+4145 |         return;
+4146 |       }
+4147 |       card.style.backgroundImage = 'url("' + src + '")';
+4148 |       card.style.backgroundSize = 'cover';
+4149 |       card.style.backgroundPosition = 'center';
+4150 |       card.style.borderRadius = '18px';
+4151 |       card.style.padding = '14px 0 18px';
+4152 |       card.style.boxShadow = 'inset 0 0 0 100px rgba(0,0,0,.28)';
+4153 |     }
+4154 | 
+4155 |     function pomoPickBackground() {
+4156 |       var g = (activeCharacter.gallery || []).filter(function (it) { return it && it.src; });
+4157 |       var box = document.getElementById('pomo-bg-picker');
+4158 |       if (!box) return;
+4159 |       if (!g.length) {
+4160 |         box.innerHTML = '<div style="font-size:.76rem;color:var(--text-muted);line-height:1.7;">画廊还是空的。先去「共享画廊稿件」上传几张图，再回来挑一张当陪伴背景。</div>';
+4161 |         return;
+4162 |       }
+4163 |       box.innerHTML = '';
+4164 |       g.forEach(function (it) {
+4165 |         var cell = document.createElement('div');
+4166 |         cell.style.cssText = 'width:56px;height:56px;border-radius:12px;overflow:hidden;cursor:pointer;border:2px solid ' + (pomoBackdropSrc() === it.src ? 'var(--accent)' : 'transparent') + ';';
+4167 |         var im = document.createElement('img');
+4168 |         im.src = it.src;
+4169 |         im.style.cssText = 'width:100%;height:100%;object-fit:cover;';
+4170 |         cell.appendChild(im);
+4171 |         cell.onclick = function () {
+4172 |           activeCharacter.pomoBg = it.id;
+4173 |           persistAllData(false, true);
+4174 |           applyPomodoroBackdrop();
+4175 |           pomoPickBackground();
+4176 |         };
+4177 |         box.appendChild(cell);
+4178 |       });
+4179 |     }
+4180 | 
+4181 |     // ============================================================
+4182 |     // V6-3：对话消息操作 + 关闭按钮放大
+4183 |     // ============================================================
+4184 |     function injectChatV6Styles() {
+4185 |       if (document.getElementById("atelier-chat-v6-style")) return;
+4186 |       var s = document.createElement("style");
+4187 |       s.id = "atelier-chat-v6-style";
+4188 |       s.textContent = [
+4189 |         ".msg-actions{display:flex;gap:10px;margin-top:5px;padding:0 2px;font-size:.7rem;color:#5b6072;}",
+4190 |         ".msg-actions span{cursor:pointer;}",
+4191 |         ".msg-actions span:active{color:var(--accent);}",
+4192 |         ".chat-msg-row{align-items:flex-end;}",
+4193 |         ".chat-bubble-edit{width:100%;min-height:60px;border-radius:14px;border:1px solid var(--accent);padding:10px;font-size:.86rem;line-height:1.7;resize:vertical;background:#fff;}",
+4194 |         "#chat-undo-bar{box-shadow:0 6px 18px rgba(0,0,0,.25);}"
+4195 |       ].join("\n");
+4196 |       document.head.appendChild(s);
+4197 |     }
+4198 | 
+4199 |     var lastDeletedMsg = null;
+4200 | 
+4201 |     function showUndoBar(text, onUndo, ms) {
+4202 |       var old = document.getElementById("chat-undo-bar");
+4203 |       if (old) old.remove();
+4204 |       var host = document.getElementById("agent-chat-modal");
+4205 |       if (!host) return;
+4206 |       var bar = document.createElement("div");
+4207 |       bar.id = "chat-undo-bar";
+4208 |       bar.style.cssText = "position:absolute;left:50%;transform:translateX(-50%);bottom:88px;z-index:20;background:rgba(40,42,52,.95);color:#fff;font-size:.78rem;padding:10px 16px;border-radius:999px;display:flex;gap:12px;align-items:center;";
+4209 |       bar.innerHTML = "<span>" + text + "</span><span id=\"chat-undo-btn\" style=\"color:#9fc3ff;font-weight:600;cursor:pointer;\">撤回</span><span id=\"chat-undo-count\" style=\"opacity:.7;\"></span>";
+4210 |       host.appendChild(bar);
+4211 |       var left = Math.ceil(ms / 1000);
+4212 |       var cnt = document.getElementById("chat-undo-count");
+4213 |       cnt.innerText = left + "s";
+4214 |       var iv = setInterval(function () {
+4215 |         left--;
+4216 |         if (left > 0) cnt.innerText = left + "s";
+4217 |       }, 1000);
+4218 |       var t = setTimeout(function () {
+4219 |         clearInterval(iv);
+4220 |         if (bar.parentElement) bar.remove();
+4221 |         lastDeletedMsg = null;
+4222 |       }, ms);
+4223 |       document.getElementById("chat-undo-btn").onclick = function () {
+4224 |         clearTimeout(t);
+4225 |         clearInterval(iv);
+4226 |         if (bar.parentElement) bar.remove();
+4227 |         onUndo();
+4228 |       };
+4229 |     }
+4230 | 
+4231 |     function msgExerciseCopy(text) { copyText(text); }
+4232 | 
+4233 |     function msgExerciseQuote(text) {
+4234 |       var input = document.getElementById("chat-main-input");
+4235 |       if (!input) return;
+4236 |       var q = String(text).replace(/\s+/g, " ").slice(0, 60);
+4237 |       input.value = "「" + q + "」" + input.value;
+4238 |       input.focus();
+4239 |       showToast("✦ 已引用到输入框");
+4240 |     }
+4241 | 
+4242 |     function msgExerciseDelete(idx) {
+4243 |       var h = activeCharacter.chatHistory;
+4244 |       if (idx < 0 || idx >= h.length) return;
+4245 |       var removed = h.splice(idx, 1)[0];
+4246 |       lastDeletedMsg = { idx: idx, msg: removed, charId: activeCharacter.id };
+4247 |       renderChatStream();
+4248 |       persistAllData(false, true);
+4249 |       showUndoBar("已删除一条消息", function () {
+4250 |         if (!lastDeletedMsg) return;
+4251 |         var arr = activeCharacter.chatHistory;
+4252 |         var at = Math.min(lastDeletedMsg.idx, arr.length);
+4253 |         arr.splice(at, 0, lastDeletedMsg.msg);
+4254 |         lastDeletedMsg = null;
+4255 |         renderChatStream();
+4256 |         persistAllData(false, true);
+4257 |         showToast("✦ 已撤回删除");
+4258 |       }, 5000);
+4259 |     }
+4260 | 
+4261 |     function msgExerciseEdit(idx, bubble, msg) {
+4262 |       var wrap = bubble.parentElement;
+4263 |       var ta = document.createElement("textarea");
+4264 |       ta.className = "chat-bubble-edit";
+4265 |       ta.value = msg.text;
+4266 |       bubble.style.display = "none";
+4267 |       wrap.insertBefore(ta, bubble);
+4268 |       var bar = document.createElement("div");
+4269 |       bar.className = "msg-actions";
+4270 |       bar.innerHTML = "<span style=\"color:var(--accent);font-weight:600;\" id=\"me-save\">保存</span><span id=\"me-cancel\">取消</span>";
+4271 |       wrap.appendChild(bar);
+4272 |       ta.focus();
+4273 |       document.getElementById("me-save").onclick = function () {
+4274 |         msg.text = ta.value;
+4275 |         ta.remove();
+4276 |         bar.remove();
+4277 |         bubble.style.display = "";
+4278 |         bubble.innerText = msg.text;
+4279 |         persistAllData(false, true);
+4280 |         showToast("✦ 已修改");
+4281 |       };
+4282 |       document.getElementById("me-cancel").onclick = function () {
+4283 |         ta.remove();
+4284 |         bar.remove();
+4285 |         bubble.style.display = "";
+4286 |       };
+4287 |     }
+4288 | 
+4289 |     function msgExerciseSelect(bubble) {
+4290 |       try {
+4291 |         var range = document.createRange();
+4292 |         range.selectNodeContents(bubble);
+4293 |         var sel = window.getSelection();
+4294 |         sel.removeAllRanges();
+4295 |         sel.addRange(range);
+4296 |         showToast("已选中这段文字，可拖动调整后复制");
+4297 |       } catch (e) {}
+4298 |     }
+4299 | 
+4300 |     async function streamAssistantReply() {
+4301 |       if (isStreaming) return;
+4302 |       var cfg = universeData.apiConfig || {};
+4303 |       var usable = cfg.baseUrl && cfg.model && (cfg.apiKey || cfg.provider === "ollama");
+4304 |       if (!usable) {
+4305 |         activeCharacter.chatHistory.push({ role: "agent", text: "（还没接上模型线路，我先用本地拟态回你。点右上角 ⚙️ 填好接口和密钥，我就能真的说话了。）" });
+4306 |         renderChatStream();
+4307 |         persistAllData(false, false);
+4308 |         return;
+4309 |       }
+4310 |       var stream = document.getElementById("chat-stream-viewport");
+4311 |       var row = document.createElement("div");
+4312 |       row.className = "chat-msg-row agent";
+4313 |       var av = document.createElement("img");
+4314 |       av.className = "chat-msg-avatar";
+4315 |       paintAvatar(av, activeCharacter);
+4316 |       row.appendChild(av);
+4317 |       var bubble = document.createElement("div");
+4318 |       bubble.className = "chat-bubble-body streaming";
+4319 |       bubble.innerText = "…";
+4320 |       row.appendChild(bubble);
+4321 |       stream.appendChild(row);
+4322 |       stream.scrollTop = stream.scrollHeight;
+4323 | 
+4324 |       isStreaming = true;
+4325 |       var sendBtn = document.querySelector(".chat-send-action-btn");
+4326 |       if (sendBtn) sendBtn.innerText = "停止";
+4327 | 
+4328 |       var apiMessages = [{ role: "system", content: getCompiledSystemPrompt() }].concat(
+4329 |         activeCharacter.chatHistory.slice(-12).map(function (m) {
+4330 |           return { role: m.role === "agent" ? "assistant" : "user", content: m.text };
+4331 |         })
+4332 |       );
+4333 | 
+4334 |       try {
+4335 |         var reply = await callModel(cfg, apiMessages, function (partial) {
+4336 |           bubble.innerText = partial;
+4337 |           stream.scrollTop = stream.scrollHeight;
+4338 |         });
+4339 |         bubble.classList.remove("streaming");
+4340 |         bubble.innerText = reply || "（模型返回了空内容）";
+4341 |         activeCharacter.chatHistory.push({ role: "agent", text: reply || "（空回复）" });
+4342 |         persistAllData(false, false);
+4343 |       } catch (err) {
+4344 |         bubble.classList.remove("streaming");
+4345 |         var aborted = /abort/i.test(err.name || "") || /abort/i.test(err.message || "");
+4346 |         if (aborted) {
+4347 |           var kept = bubble.innerText === "…" ? "（已停止）" : bubble.innerText + "\n（已停止）";
+4348 |           bubble.innerText = kept;
+4349 |           activeCharacter.chatHistory.push({ role: "agent", text: kept });
+4350 |         } else {
+4351 |           var msg2 = "（线路出错：" + String(err.message || err).slice(0, 80) + "）";
+4352 |           bubble.innerText = msg2;
+4353 |           activeCharacter.chatHistory.push({ role: "agent", text: msg2 });
+4354 |         }
+4355 |         persistAllData(false, false);
+4356 |       } finally {
+4357 |         isStreaming = false;
+4358 |         if (sendBtn) sendBtn.innerText = "发送";
+4359 |         stream.scrollTop = stream.scrollHeight;
+4360 |         renderChatStream();
+4361 |       }
+4362 |     }
+4363 | 
+4364 |     async function sendAgentMessageFromModal() {
+4365 |       if (isStreaming) {
+4366 |         if (streamingAbort) streamingAbort.abort();
+4367 |         return;
+4368 |       }
+4369 |       var input = document.getElementById("chat-main-input");
+4370 |       var text = input.value.trim();
+4371 |       if (!text) return;
+4372 |       activeCharacter.chatHistory.push({ role: "user", text: text });
+4373 |       input.value = "";
+4374 |       renderChatStream();
+4375 |       await streamAssistantReply();
+4376 |     }
+4377 | 
+4378 |     async function msgExerciseRegenerate() {
+4379 |       if (isStreaming) return showToast("正在回复中");
+4380 |       var h = activeCharacter.chatHistory;
+4381 |       if (h.length < 2) return showToast("先聊两句再重新生成");
+4382 |       // 找最后一条 assistant，删掉后重来
+4383 |       for (var i = h.length - 1; i >= 0; i--) {
+4384 |         if (h[i].role === "agent") { h.splice(i, 1); break; }
+4385 |       }
+4386 |       renderChatStream();
+4387 |       await streamAssistantReply();
+4388 |     }
+4389 | 
+4390 |     function renderChatStream() {
+4391 |       injectChatV6Styles();
+4392 |       var stream = document.getElementById("chat-stream-viewport");
+4393 |       if (!stream) return;
+4394 |       stream.innerHTML = "";
+4395 |       var history = activeCharacter.chatHistory || [];
+4396 |       if (!history.length) {
+4397 |         var tip = document.createElement("div");
+4398 |         tip.style.cssText = "text-align:center;font-size:.8rem;color:#5b6072;padding:24px 12px;line-height:1.8;";
+4399 |         tip.innerText = "还没有对话。先点右上角 ⚙️ 配好模型线路，或者直接说话，TA 会用本地拟态回应。";
+4400 |         stream.appendChild(tip);

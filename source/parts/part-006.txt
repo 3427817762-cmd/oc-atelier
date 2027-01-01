@@ -1,0 +1,400 @@
+2001 |         row.appendChild(del);
+2002 |         row.onclick = function () { switchCharacter(ch.id); };
+2003 |         box.appendChild(row);
+2004 |       });
+2005 |     }
+2006 | 
+2007 |     function switchCharacter(id) {
+2008 |       if (id === universeData.activeId) { closeSidebar(); return; }
+2009 |       universeData.activeId = id;
+2010 |       activeCharacter = universeData.characters.filter(function (c) { return c.id === id; })[0] || universeData.characters[0];
+2011 |       activeChapterId = activeCharacter.story.chapters[0].id;
+2012 |       pendingDeleteCharId = null;
+2013 |       refreshAllUI();
+2014 |       persistAllData(false, false);
+2015 |       closeSidebar();
+2016 |       showToast('✦ 已切换到 ' + activeCharacter.name);
+2017 |     }
+2018 | 
+2019 |     function addNewCharacter() {
+2020 |       const ch = ensureCharShape({
+2021 |         id: 'oc_' + Date.now(),
+2022 |         name: '新角色 ' + (universeData.characters.length + 1),
+2023 |         quote: '', birthday: '', mbti: '', job: '', habit: '', bio: '', avatar: '',
+2024 |         gallery: [], memoryVault: [], chatHistory: [], relations: [],
+2025 |         promptConfig: { roleInstruction: '', presetRules: '', worldBook: '' },
+2026 |         story: { chapters: [{ id: Date.now(), title: '序章', content: '' }] }
+2027 |       });
+2028 |       universeData.characters.push(ch);
+2029 |       universeData.activeId = ch.id;
+2030 |       activeCharacter = ch;
+2031 |       activeChapterId = ch.story.chapters[0].id;
+2032 |       pendingDeleteCharId = null;
+2033 |       refreshAllUI();
+2034 |       persistAllData(false, true);
+2035 |       closeSidebar();
+2036 |       switchNavSection('profile');
+2037 |       showToast('✦ 已新建角色档案，先填个名字吧');
+2038 |     }
+2039 | 
+2040 |     function deleteCharacter(id) {
+2041 |       if (universeData.characters.length <= 1) { showToast('至少保留一位角色'); return; }
+2042 |       if (pendingDeleteCharId !== id) {
+2043 |         pendingDeleteCharId = id;
+2044 |         renderOcRoster();
+2045 |         showToast('再点一次 ✕ 确认删除');
+2046 |         return;
+2047 |       }
+2048 |       universeData.characters = universeData.characters.filter(function (c) { return c.id !== id; });
+2049 |       pendingDeleteCharId = null;
+2050 |       if (!universeData.characters.filter(function (c) { return c.id === universeData.activeId; }).length) {
+2051 |         universeData.activeId = universeData.characters[0].id;
+2052 |         activeCharacter = universeData.characters[0];
+2053 |         activeChapterId = activeCharacter.story.chapters[0].id;
+2054 |       }
+2055 |       refreshAllUI();
+2056 |       persistAllData(false, true);
+2057 |       showToast('✦ 角色档案已删除');
+2058 |     }
+2059 | 
+2060 |     // ---------- 统一刷新 ----------
+2061 |     function refreshAllUI() {
+2062 |       renderHomeHero();
+2063 |       renderOcRoster();
+2064 |       renderChaptersUI();
+2065 |       renderGalleryUI();
+2066 |       renderRelationsUI();
+2067 |       fillProfileForm();
+2068 |       fillPromptForm();
+2069 |     }
+2070 | 
+2071 |     function fillProfileForm() {
+2072 |       document.getElementById('oc-name').value = activeCharacter.name || '';
+2073 |       document.getElementById('oc-quote').value = activeCharacter.quote || '';
+2074 |       document.getElementById('attr-birthday').value = activeCharacter.birthday || '';
+2075 |       document.getElementById('attr-mbti').value = activeCharacter.mbti || '';
+2076 |       document.getElementById('attr-job').value = activeCharacter.job || '';
+2077 |       document.getElementById('attr-habit').value = activeCharacter.habit || '';
+2078 |       document.getElementById('oc-bio').value = activeCharacter.bio || '';
+2079 |       const pv = document.getElementById('avatar-preview');
+2080 |       if (pv) paintAvatar(pv, activeCharacter);
+2081 |     }
+2082 | 
+2083 |     function fillPromptForm() {
+2084 |       const p = activeCharacter.promptConfig || {};
+2085 |       document.getElementById('prompt-role-instruct').value = p.roleInstruction || '';
+2086 |       document.getElementById('prompt-preset-rules').value = p.presetRules || '';
+2087 |       document.getElementById('prompt-worldbook').value = p.worldBook || '';
+2088 |     }
+2089 | 
+2090 |     // ---------- 主视觉（覆盖原实现，去外部图库依赖） ----------
+2091 |     function renderHomeHero() {
+2092 |       document.getElementById('top-bar-name').innerText = activeCharacter.name || '未命名';
+2093 |       paintAvatar(document.getElementById('top-bar-avatar'), activeCharacter);
+2094 |       paintAvatar(document.getElementById('hero-avatar-img'), activeCharacter);
+2095 |       document.getElementById('hero-title-name').innerText = activeCharacter.name || '未命名';
+2096 |       document.getElementById('hero-title-quote').innerText = activeCharacter.quote || '“……”';
+2097 |       paintAvatar(document.getElementById('sidebar-user-avatar'), activeCharacter);
+2098 |       document.getElementById('sidebar-user-name').innerText = activeCharacter.name || '未命名';
+2099 |       renderHomeMemos();
+2100 |     }
+2101 | 
+2102 |     // ---------- 图片压缩 ----------
+2103 |     function compressImage(file, maxSize) {
+2104 |       return new Promise(function (resolve, reject) {
+2105 |         const reader = new FileReader();
+2106 |         reader.onerror = function () { reject(new Error('读取图片失败')); };
+2107 |         reader.onload = function () {
+2108 |           const img = new Image();
+2109 |           img.onerror = function () { reject(new Error('图片解码失败')); };
+2110 |           img.onload = function () {
+2111 |             let w = img.width, h = img.height;
+2112 |             const scale = Math.min(1, maxSize / Math.max(w, h));
+2113 |             w = Math.round(w * scale);
+2114 |             h = Math.round(h * scale);
+2115 |             const cv = document.createElement('canvas');
+2116 |             cv.width = w;
+2117 |             cv.height = h;
+2118 |             cv.getContext('2d').drawImage(img, 0, 0, w, h);
+2119 |             resolve(cv.toDataURL('image/jpeg', 0.82));
+2120 |           };
+2121 |           img.src = reader.result;
+2122 |         };
+2123 |         reader.readAsDataURL(file);
+2124 |       });
+2125 |     }
+2126 | 
+2127 |     // ---------- 画廊 ----------
+2128 |     function renderGalleryUI() {
+2129 |       const grid = document.getElementById('gallery-grid');
+2130 |       if (!grid) return;
+2131 |       grid.innerHTML = '';
+2132 |       (activeCharacter.gallery || []).forEach(function (item, idx) {
+2133 |         const cell = document.createElement('div');
+2134 |         cell.className = 'gallery-item';
+2135 |         const img = document.createElement('img');
+2136 |         img.src = item.src;
+2137 |         img.onclick = function () { window.open(item.src, '_blank'); };
+2138 |         cell.appendChild(img);
+2139 |         const del = document.createElement('div');
+2140 |         del.className = 'gallery-del';
+2141 |         del.innerText = '✕';
+2142 |         del.onclick = function (e) { e.stopPropagation(); deleteArtwork(idx); };
+2143 |         cell.appendChild(del);
+2144 |         grid.appendChild(cell);
+2145 |       });
+2146 |     }
+2147 | 
+2148 |     async function onArtFilesChange(e) {
+2149 |       const files = Array.from(e.target.files || []);
+2150 |       if (!files.length) return;
+2151 |       showToast('正在压缩并存入画廊…');
+2152 |       for (let i = 0; i < files.length; i++) {
+2153 |         try {
+2154 |           const dataUrl = await compressImage(files[i], 1000);
+2155 |           activeCharacter.gallery.push({ id: Date.now() + Math.random(), src: dataUrl, caption: files[i].name });
+2156 |         } catch (err) {
+2157 |           showToast('有图片处理失败：' + err.message);
+2158 |         }
+2159 |       }
+2160 |       e.target.value = '';
+2161 |       renderGalleryUI();
+2162 |       persistAllData(false, true);
+2163 |       showToast('✦ 稿件已入档');
+2164 |     }
+2165 | 
+2166 |     function deleteArtwork(idx) {
+2167 |       activeCharacter.gallery.splice(idx, 1);
+2168 |       renderGalleryUI();
+2169 |       persistAllData(false, true);
+2170 |       showToast('已移除该稿件');
+2171 |     }
+2172 | 
+2173 |     // ---------- 羁绊 ----------
+2174 |     function renderRelationsUI() {
+2175 |       const list = document.getElementById('relation-list');
+2176 |       if (!list) return;
+2177 |       list.innerHTML = '';
+2178 |       const rels = activeCharacter.relations || [];
+2179 |       if (rels.length === 0) {
+2180 |         list.innerHTML = '<div style="font-size:.76rem;color:var(--text-muted);padding:6px 0;">还没有羁绊记录，先在上方添加一位吧。</div>';
+2181 |         return;
+2182 |       }
+2183 |       rels.forEach(function (r, idx) {
+2184 |         const row = document.createElement('div');
+2185 |         row.className = 'relation-row';
+2186 |         const info = document.createElement('div');
+2187 |         info.style.cssText = 'flex:1;display:flex;flex-direction:column;gap:3px;min-width:0;';
+2188 |         const nameLine = document.createElement('div');
+2189 |         nameLine.style.cssText = 'display:flex;align-items:center;gap:8px;';
+2190 |         const nm = document.createElement('span');
+2191 |         nm.style.cssText = 'font-size:.86rem;font-weight:600;';
+2192 |         nm.innerText = r.name;
+2193 |         nameLine.appendChild(nm);
+2194 |         if (r.type) {
+2195 |           const b = document.createElement('span');
+2196 |           b.className = 'relation-badge';
+2197 |           b.innerText = r.type;
+2198 |           nameLine.appendChild(b);
+2199 |         }
+2200 |         info.appendChild(nameLine);
+2201 |         if (r.note) {
+2202 |           const note = document.createElement('div');
+2203 |           note.style.cssText = 'font-size:.72rem;color:var(--text-muted);';
+2204 |           note.innerText = r.note;
+2205 |           info.appendChild(note);
+2206 |         }
+2207 |         row.appendChild(info);
+2208 |         const del = document.createElement('span');
+2209 |         del.className = 'relation-del';
+2210 |         del.innerText = '✕';
+2211 |         del.onclick = function () {
+2212 |           activeCharacter.relations.splice(idx, 1);
+2213 |           renderRelationsUI();
+2214 |           persistAllData(false, true);
+2215 |         };
+2216 |         row.appendChild(del);
+2217 |         list.appendChild(row);
+2218 |       });
+2219 |     }
+2220 | 
+2221 |     function addRelation() {
+2222 |       const nameEl = document.getElementById('rel-name');
+2223 |       if (!nameEl) return;
+2224 |       const name = nameEl.value.trim();
+2225 |       const type = document.getElementById('rel-type').value.trim();
+2226 |       const note = document.getElementById('rel-note').value.trim();
+2227 |       if (!name) return showToast('先填上对方的名字');
+2228 |       activeCharacter.relations.push({ id: Date.now(), name: name, type: type, note: note });
+2229 |       nameEl.value = '';
+2230 |       document.getElementById('rel-type').value = '';
+2231 |       document.getElementById('rel-note').value = '';
+2232 |       renderRelationsUI();
+2233 |       persistAllData(false, true);
+2234 |       showToast('✦ 羁绊已建立');
+2235 |     }
+2236 |     // ---------- 主题与壁纸 ----------
+2237 |     function applyTheme() {
+2238 |       const t = universeData.theme || {};
+2239 |       const root = document.documentElement;
+2240 |       root.style.setProperty('--bg-color', t.bg || '#f7f5f0');
+2241 |       root.style.setProperty('--accent', t.accent || '#4a6fa5');
+2242 |       root.style.setProperty('--card-opacity', String(t.opacity == null ? 0.88 : t.opacity));
+2243 |       root.style.setProperty('--card-blur', (t.blur == null ? 20 : t.blur) + 'px');
+2244 |       const wp = document.getElementById('global-wallpaper');
+2245 |       if (wp) wp.style.backgroundImage = t.wallpaper ? 'url("' + t.wallpaper + '")' : 'none';
+2246 |       const scrim = document.getElementById('global-scrim');
+2247 |       if (scrim) scrim.style.background = t.wallpaper ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0)';
+2248 |     }
+2249 | 
+2250 |     function openThemePanel() {
+2251 |       const t = universeData.theme || {};
+2252 |       document.getElementById('theme-bg').value = t.bg || '#f7f5f0';
+2253 |       document.getElementById('theme-accent').value = t.accent || '#4a6fa5';
+2254 |       document.getElementById('theme-opacity').value = Math.round((t.opacity == null ? 0.88 : t.opacity) * 100);
+2255 |       document.getElementById('theme-blur').value = t.blur == null ? 20 : t.blur;
+2256 |       document.getElementById('theme-opacity-val').innerText = document.getElementById('theme-opacity').value + '%';
+2257 |       document.getElementById('theme-blur-val').innerText = document.getElementById('theme-blur').value + 'px';
+2258 |       document.getElementById('theme-panel').style.display = 'flex';
+2259 |     }
+2260 | 
+2261 |     function closeThemePanel() {
+2262 |       const p = document.getElementById('theme-panel');
+2263 |       if (p) p.style.display = 'none';
+2264 |     }
+2265 | 
+2266 |     function applyThemeFromPanel() {
+2267 |       if (!universeData.theme) universeData.theme = {};
+2268 |       const t = universeData.theme;
+2269 |       t.bg = document.getElementById('theme-bg').value;
+2270 |       t.accent = document.getElementById('theme-accent').value;
+2271 |       t.opacity = Number(document.getElementById('theme-opacity').value) / 100;
+2272 |       t.blur = Number(document.getElementById('theme-blur').value);
+2273 |       document.getElementById('theme-opacity-val').innerText = Math.round(t.opacity * 100) + '%';
+2274 |       document.getElementById('theme-blur-val').innerText = t.blur + 'px';
+2275 |       applyTheme();
+2276 |       persistAllData(false, false);
+2277 |     }
+2278 | 
+2279 |     async function onWallpaperChange(e) {
+2280 |       const f = e.target.files && e.target.files[0];
+2281 |       if (!f) return;
+2282 |       try {
+2283 |         const dataUrl = await compressImage(f, 1400);
+2284 |         if (!universeData.theme) universeData.theme = {};
+2285 |         universeData.theme.wallpaper = dataUrl;
+2286 |         applyTheme();
+2287 |         persistAllData(false, true);
+2288 |         showToast('✦ 壁纸已更换');
+2289 |       } catch (err) {
+2290 |         showToast('壁纸设置失败：' + err.message);
+2291 |       }
+2292 |       e.target.value = '';
+2293 |     }
+2294 | 
+2295 |     function clearWallpaper() {
+2296 |       if (!universeData.theme) universeData.theme = {};
+2297 |       universeData.theme.wallpaper = '';
+2298 |       applyTheme();
+2299 |       persistAllData(false, true);
+2300 |       showToast('已移除壁纸');
+2301 |     }
+2302 | 
+2303 |     function resetTheme() {
+2304 |       universeData.theme = { bg: '#f7f5f0', accent: '#4a6fa5', opacity: 0.88, blur: 20, wallpaper: '' };
+2305 |       applyTheme();
+2306 |       openThemePanel();
+2307 |       persistAllData(false, true);
+2308 |       showToast('已恢复默认外观');
+2309 |     }
+2310 | 
+2311 |     function toggleThemeDrawer() { openThemePanel(); }
+2312 | 
+2313 |     // ---------- 头像 / 世界书 ----------
+2314 |     async function onAvatarFileChange(e) {
+2315 |       const f = e.target.files && e.target.files[0];
+2316 |       if (!f) return;
+2317 |       try {
+2318 |         activeCharacter.avatar = await compressImage(f, 720);
+2319 |         refreshAllUI();
+2320 |         persistAllData(false, true);
+2321 |         showToast('✦ 立绘已更新');
+2322 |       } catch (err) {
+2323 |         showToast('上传失败：' + err.message);
+2324 |       }
+2325 |       e.target.value = '';
+2326 |     }
+2327 | 
+2328 |     function onWorldbookFileChange(e) {
+2329 |       const f = e.target.files && e.target.files[0];
+2330 |       if (!f) return;
+2331 |       const reader = new FileReader();
+2332 |       reader.onload = function () {
+2333 |         const text = String(reader.result || '');
+2334 |         if (!text.trim()) { showToast('文件是空的'); return; }
+2335 |         if (!activeCharacter.promptConfig) activeCharacter.promptConfig = {};
+2336 |         activeCharacter.promptConfig.worldBook = text;
+2337 |         document.getElementById('prompt-worldbook').value = text;
+2338 |         persistAllData(false, true);
+2339 |         showToast('✦ 世界书已导入 ' + text.length + ' 字');
+2340 |       };
+2341 |       reader.readAsText(f);
+2342 |       e.target.value = '';
+2343 |     }
+2344 | 
+2345 |     // ---------- 模型线路 ----------
+2346 |     function initProviderSelect() {
+2347 |       const sel = document.getElementById('api-provider');
+2348 |       if (!sel || sel.options.length) return;
+2349 |       Object.keys(API_PRESETS).forEach(function (k) {
+2350 |         const o = document.createElement('option');
+2351 |         o.value = k;
+2352 |         o.textContent = API_PRESETS[k].label;
+2353 |         sel.appendChild(o);
+2354 |       });
+2355 |     }
+2356 | 
+2357 |     function applyProviderPreset(key) {
+2358 |       const p = API_PRESETS[key];
+2359 |       if (!p) return;
+2360 |       universeData.apiConfig.provider = key;
+2361 |       if (key !== 'custom') {
+2362 |         universeData.apiConfig.baseUrl = p.baseUrl;
+2363 |         universeData.apiConfig.path = p.path;
+2364 |         universeData.apiConfig.model = p.model;
+2365 |         document.getElementById('api-base-url').value = p.baseUrl;
+2366 |         document.getElementById('api-path').value = p.path;
+2367 |         document.getElementById('api-model-input').value = p.model;
+2368 |       }
+2369 |       universeData.apiConfig.status = 'untested';
+2370 |       updateApiStatusBadge('untested');
+2371 |       persistAllData(false, false);
+2372 |     }
+2373 | 
+2374 |     function readApiFormIntoConfig() {
+2375 |       const c = universeData.apiConfig;
+2376 |       c.provider = document.getElementById('api-provider').value || 'custom';
+2377 |       c.baseUrl = document.getElementById('api-base-url').value.trim();
+2378 |       c.path = document.getElementById('api-path').value.trim() || '/chat/completions';
+2379 |       c.apiKey = document.getElementById('api-key-input').value.trim();
+2380 |       c.model = document.getElementById('api-model-input').value.trim();
+2381 |       return c;
+2382 |     }
+2383 | 
+2384 |     function clearApiKey() {
+2385 |       universeData.apiConfig.apiKey = '';
+2386 |       document.getElementById('api-key-input').value = '';
+2387 |       universeData.apiConfig.status = 'untested';
+2388 |       updateApiStatusBadge('untested');
+2389 |       persistAllData(false, true);
+2390 |       showToast('密钥已从本机清除');
+2391 |     }
+2392 |     function isAnthropicConfig(cfg) {
+2393 |       return cfg.provider === 'anthropic' || /anthropic\.com/.test(cfg.baseUrl || '');
+2394 |     }
+2395 | 
+2396 |     function buildApiRequest(cfg, messages, stream) {
+2397 |       const base = (cfg.baseUrl || '').replace(/\/+$/, '');
+2398 |       const path = cfg.path && cfg.path.charAt(0) === '/' ? cfg.path : '/' + (cfg.path || 'chat/completions');
+2399 |       const url = base + path;
+2400 |       if (isAnthropicConfig(cfg)) {

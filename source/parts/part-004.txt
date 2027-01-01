@@ -1,0 +1,400 @@
+1201 |       heroTitle.innerText = activeCharacter.name;
+1202 |       heroQuote.innerText = activeCharacter.quote || '“……”';
+1203 |       sidebarAvatar.src = avatarSrc;
+1204 |       sidebarName.innerText = activeCharacter.name;
+1205 | 
+1206 |       renderHomeMemos();
+1207 |     }
+1208 | 
+1209 |     function pokeHeroAvatar() {
+1210 |       const dialogues = [
+1211 |         `“今天在图书馆/教室辛苦啦，抱一抱你。”`,
+1212 |         `“天冷了多穿点外套，别被冻着。”`,
+1213 |         `“有我在呢，累了就靠一会儿。”`,
+1214 |         `“那些代码和考试慢慢来，你已经很棒了。”`
+1215 |       ];
+1216 |       document.getElementById('hero-dialogue-bubble').innerText = dialogues[Math.floor(Math.random() * dialogues.length)];
+1217 |     }
+1218 | 
+1219 |     function renderHomeMemos() {
+1220 |       const list = document.getElementById('home-memory-memo-list');
+1221 |       list.innerHTML = '';
+1222 |       const memos = activeCharacter.memoryVault || [];
+1223 |       if (memos.length === 0) {
+1224 |         list.innerHTML = '<div style="font-size:0.75rem; color:var(--text-muted); padding:10px 0;">暂无羁绊印记，快去对话舱里聊聊天吧。</div>';
+1225 |         return;
+1226 |       }
+1227 |       memos.slice(0, 3).forEach(m => {
+1228 |         const item = document.createElement('div');
+1229 |         item.className = 'memory-memo-item';
+1230 |         item.innerHTML = `
+1231 |           <div class="memory-memo-header">
+1232 |             <span>📅 ${m.time}</span>
+1233 |           </div>
+1234 |           <div style="font-size:0.78rem; color:var(--text-main);">${m.summary}</div>
+1235 |         `;
+1236 |         list.appendChild(item);
+1237 |       });
+1238 |     }
+1239 | 
+1240 |     // ============================================================
+1241 |     // 智能体对话舱与真实 API 连通性测试 (类似 Aru 闭环)
+1242 |     // ============================================================
+1243 |     function openChatModal() {
+1244 |       closeSidebar();
+1245 |       const modal = document.getElementById('agent-chat-modal');
+1246 |       document.getElementById('modal-chat-avatar').src = activeCharacter.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80';
+1247 |       document.getElementById('modal-chat-name').innerText = activeCharacter.name;
+1248 |       modal.classList.add('active');
+1249 |       renderChatStream();
+1250 | 
+1251 |       // 同步 API 配置
+1252 |       const cfg = universeData.apiConfig || {};
+1253 |       document.getElementById('api-base-url').value = cfg.baseUrl || 'https://api.deepseek.com/v1';
+1254 |       document.getElementById('api-key-input').value = cfg.apiKey || '';
+1255 |       document.getElementById('api-model-input').value = cfg.model || 'deepseek-chat';
+1256 |       updateApiStatusBadge(cfg.status || 'untested');
+1257 |     }
+1258 | 
+1259 |     function closeChatModal() {
+1260 |       document.getElementById('agent-chat-modal').classList.remove('active');
+1261 |     }
+1262 | 
+1263 |     function toggleApiDrawer() {
+1264 |       document.getElementById('api-config-drawer').classList.toggle('active');
+1265 |     }
+1266 | 
+1267 |     function updateApiStatusBadge(st) {
+1268 |       const b = document.getElementById('api-connection-status');
+1269 |       b.className = 'api-status-tag ' + (st === 'connected' ? 'success' : (st === 'error' ? 'error' : ''));
+1270 |       b.innerText = st === 'connected' ? '✅ 已连通' : (st === 'error' ? '❌ 连通失败' : '未测试');
+1271 |     }
+1272 | 
+1273 |     // 真正向接口发送测试请求 (OpenAI 兼容协议)
+1274 |     async function testApiConnection() {
+1275 |       const baseUrl = document.getElementById('api-base-url').value.trim();
+1276 |       const apiKey = document.getElementById('api-key-input').value.trim();
+1277 |       const model = document.getElementById('api-model-input').value.trim() || 'deepseek-chat';
+1278 | 
+1279 |       if (!apiKey) return showToast('请先输入 API 密钥');
+1280 | 
+1281 |       const b = document.getElementById('api-connection-status');
+1282 |       b.innerText = '正在测通...';
+1283 | 
+1284 |       try {
+1285 |         const cleanBase = baseUrl.replace(/\/+$/, '');
+1286 |         const res = await fetch(`${cleanBase}/chat/completions`, {
+1287 |           method: 'POST',
+1288 |           headers: {
+1289 |             'Content-Type': 'application/json',
+1290 |             'Authorization': `Bearer ${apiKey}`
+1291 |           },
+1292 |           body: JSON.stringify({
+1293 |             model: model,
+1294 |             messages: [{ role: 'user', content: 'Ping' }],
+1295 |             max_tokens: 5
+1296 |           })
+1297 |         });
+1298 | 
+1299 |         if (res.ok) {
+1300 |           universeData.apiConfig = { baseUrl, apiKey, model, status: 'connected' };
+1301 |           updateApiStatusBadge('connected');
+1302 |           persistAllData(false, false);
+1303 |           showToast('✅ 模型线路测试成功！已激活真实对话');
+1304 |         } else {
+1305 |           const errData = await res.json().catch(() => ({}));
+1306 |           throw new Error(errData.error?.message || `HTTP ${res.status}`);
+1307 |         }
+1308 |       } catch (err) {
+1309 |         universeData.apiConfig.status = 'error';
+1310 |         updateApiStatusBadge('error');
+1311 |         showToast(`❌ 测试失败: ${err.message}`);
+1312 |       }
+1313 |     }
+1314 | 
+1315 |     function renderChatStream() {
+1316 |       const stream = document.getElementById('chat-stream-viewport');
+1317 |       stream.innerHTML = '';
+1318 |       const history = activeCharacter.chatHistory || [];
+1319 | 
+1320 |       history.forEach(msg => {
+1321 |         const row = document.createElement('div');
+1322 |         row.className = 'chat-msg-row ' + msg.role;
+1323 | 
+1324 |         if (msg.role === 'agent') {
+1325 |           const img = document.createElement('img');
+1326 |           img.className = 'chat-msg-avatar';
+1327 |           img.src = activeCharacter.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80';
+1328 |           row.appendChild(img);
+1329 |         }
+1330 | 
+1331 |         const bubble = document.createElement('div');
+1332 |         bubble.className = 'chat-bubble-body';
+1333 |         bubble.innerText = msg.text;
+1334 |         row.appendChild(bubble);
+1335 | 
+1336 |         stream.appendChild(row);
+1337 |       });
+1338 | 
+1339 |       stream.scrollTop = stream.scrollHeight;
+1340 |     }
+1341 | 
+1342 |     async function sendAgentMessageFromModal() {
+1343 |       const input = document.getElementById('chat-main-input');
+1344 |       const text = input.value.trim();
+1345 |       if (!text) return;
+1346 | 
+1347 |       if (!activeCharacter.chatHistory) activeCharacter.chatHistory = [];
+1348 |       activeCharacter.chatHistory.push({ role: 'user', text });
+1349 |       input.value = '';
+1350 |       renderChatStream();
+1351 | 
+1352 |       // 判断是调用真模型还是本地拟态
+1353 |       const cfg = universeData.apiConfig || {};
+1354 |       if (cfg.apiKey && cfg.status === 'connected') {
+1355 |         // 走真大模型链路
+1356 |         const stream = document.getElementById('chat-stream-viewport');
+1357 |         const loadingRow = document.createElement('div');
+1358 |         loadingRow.className = 'chat-msg-row agent';
+1359 |         loadingRow.innerHTML = `<img class="chat-msg-avatar" src="${activeCharacter.avatar}"><div class="chat-bubble-body" style="font-style:italic; color:var(--text-muted);">正在构思回复...</div>`;
+1360 |         stream.appendChild(loadingRow);
+1361 |         stream.scrollTop = stream.scrollHeight;
+1362 | 
+1363 |         try {
+1364 |           const cleanBase = cfg.baseUrl.replace(/\/+$/, '');
+1365 |           const sysPrompt = getCompiledSystemPrompt();
+1366 | 
+1367 |           const apiMessages = [
+1368 |             { role: 'system', content: sysPrompt },
+1369 |             ...activeCharacter.chatHistory.slice(-8).map(m => ({
+1370 |               role: m.role === 'agent' ? 'assistant' : 'user',
+1371 |               content: m.text
+1372 |             }))
+1373 |           ];
+1374 | 
+1375 |           const res = await fetch(`${cleanBase}/chat/completions`, {
+1376 |             method: 'POST',
+1377 |             headers: {
+1378 |               'Content-Type': 'application/json',
+1379 |               'Authorization': `Bearer ${cfg.apiKey}`
+1380 |             },
+1381 |             body: JSON.stringify({
+1382 |               model: cfg.model,
+1383 |               messages: apiMessages
+1384 |             })
+1385 |           });
+1386 | 
+1387 |           if (!res.ok) throw new Error(`HTTP ${res.status}`);
+1388 |           const data = await res.json();
+1389 |           const reply = data.choices[0].message.content;
+1390 | 
+1391 |           loadingRow.remove();
+1392 |           activeCharacter.chatHistory.push({ role: 'agent', text: reply });
+1393 |           renderChatStream();
+1394 |           persistAllData(false, false);
+1395 |         } catch (err) {
+1396 |           loadingRow.remove();
+1397 |           activeCharacter.chatHistory.push({ role: 'agent', text: `(调用模型通信受阻: ${err.message})` });
+1398 |           renderChatStream();
+1399 |         }
+1400 |       } else {
+1401 |         // 本地温柔拟态垫底
+1402 |         setTimeout(() => {
+1403 |           activeCharacter.chatHistory.push({ role: 'agent', text: `嗯，我一直在听着呢。在我的世界里，无论发生什么，只要你转过身，我就在原地等着你。` });
+1404 |           renderChatStream();
+1405 |           persistAllData(false, false);
+1406 |         }, 500);
+1407 |       }
+1408 |     }
+1409 | 
+1410 |     // 提炼记忆（静默提炼，绝不打扰对话流）
+1411 |     function triggerMemorySummarizeFromChat() {
+1412 |       const history = activeCharacter.chatHistory || [];
+1413 |       if (history.length < 2) return showToast('先和 TA 聊两句再提取备忘吧');
+1414 | 
+1415 |       if (!activeCharacter.memoryVault) activeCharacter.memoryVault = [];
+1416 |       const latestUserMsg = [...history].reverse().find(m => m.role === 'user')?.text || '今日的沉思';
+1417 |       activeCharacter.memoryVault.unshift({
+1418 |         id: Date.now(),
+1419 |         time: new Date().toLocaleDateString(),
+1420 |         summary: `羁绊纪事：交流了关于「${latestUserMsg.slice(0, 14)}」的思绪，加深了彼此信任。`
+1421 |       });
+1422 | 
+1423 |       renderHomeMemos();
+1424 |       persistAllData(false, false);
+1425 |       showToast('✦ 记忆提取总结已完成，已沉淀入羁绊备忘');
+1426 |     }
+1427 | 
+1428 |     // ============================================================
+1429 |     // Prompt 编译器与数据同步
+1430 |     // ============================================================
+1431 |     function getCompiledSystemPrompt() {
+1432 |       const cfg = activeCharacter.promptConfig || {};
+1433 |       return `[角色核心设定 / Character Sheet]
+1434 | 姓名: ${activeCharacter.name || '未命名'}
+1435 | 生日: ${activeCharacter.birthday || '未知'}
+1436 | 性格/MBTI: ${activeCharacter.mbti || '未知'}
+1437 | 身份/职业: ${activeCharacter.job || '旅人'}
+1438 | 核心信物/习惯: ${activeCharacter.habit || '无'}
+1439 | 代表性台词: ${activeCharacter.quote || '无'}
+1440 | 
+1441 | [背景生平小传]
+1442 | ${activeCharacter.bio || '无'}
+1443 | 
+1444 | [角色口吻指令]
+1445 | ${cfg.roleInstruction || '以第一人称自然入戏。'}
+1446 | 
+1447 | [行为准则预设]
+1448 | ${cfg.presetRules || '无特殊禁忌。'}
+1449 | 
+1450 | [世界书背景]
+1451 | ${cfg.worldBook || '无附加世界法则。'}`;
+1452 |     }
+1453 | 
+1454 |     function compileAndCopyPrompt() {
+1455 |       const full = getCompiledSystemPrompt();
+1456 |       navigator.clipboard.writeText(full).then(() => {
+1457 |         showToast('✦ 完整 System Prompt 已复制到剪贴板');
+1458 |       });
+1459 |     }
+1460 | 
+1461 |     function onPromptFieldChange() {
+1462 |       if (!activeCharacter.promptConfig) activeCharacter.promptConfig = {};
+1463 |       activeCharacter.promptConfig.roleInstruction = document.getElementById('prompt-role-instruct').value;
+1464 |       activeCharacter.promptConfig.presetRules = document.getElementById('prompt-preset-rules').value;
+1465 |       activeCharacter.promptConfig.worldBook = document.getElementById('prompt-worldbook').value;
+1466 |       persistAllData(false, false);
+1467 |     }
+1468 | 
+1469 |     function onCurrentOcFieldChange() {
+1470 |       activeCharacter.name = document.getElementById('oc-name').value.trim() || '未命名';
+1471 |       activeCharacter.quote = document.getElementById('oc-quote').value;
+1472 |       activeCharacter.birthday = document.getElementById('attr-birthday').value;
+1473 |       activeCharacter.mbti = document.getElementById('attr-mbti').value;
+1474 |       activeCharacter.job = document.getElementById('attr-job').value;
+1475 |       activeCharacter.habit = document.getElementById('attr-habit').value;
+1476 |       activeCharacter.bio = document.getElementById('oc-bio').value;
+1477 |       renderHomeHero();
+1478 |       persistAllData(false, false);
+1479 |     }
+1480 | 
+1481 |     // ============================================================
+1482 |     // 多章节备忘录
+1483 |     // ============================================================
+1484 |     function renderChaptersUI() {
+1485 |       const bar = document.getElementById('chapter-list-bar');
+1486 |       if (!bar) return;
+1487 |       const chapters = activeCharacter.story?.chapters || [];
+1488 |       if (!chapters.some(c => c.id === activeChapterId)) {
+1489 |         activeChapterId = chapters[0] ? chapters[0].id : null;
+1490 |       }
+1491 | 
+1492 |       var sel = document.getElementById('chapter-select');
+1493 |       if (!sel) {
+1494 |         bar.innerHTML = '';
+1495 |         bar.style.cssText = 'display:flex;gap:8px;align-items:center;margin-bottom:10px;';
+1496 |         sel = document.createElement('select');
+1497 |         sel.id = 'chapter-select';
+1498 |         sel.className = 'form-input chapter-select';
+1499 |         sel.style.cssText = 'font-size:0.92rem;font-weight:600;flex:1;min-width:0;';
+1500 |         sel.onchange = function () {
+1501 |           activeChapterId = Number(sel.value);
+1502 |           renderChaptersUI();
+1503 |         };
+1504 |         bar.appendChild(sel);
+1505 |       }
+1506 | 
+1507 |       sel.innerHTML = '';
+1508 |       chapters.forEach(function (ch, i) {
+1509 |         var o = document.createElement('option');
+1510 |         o.value = String(ch.id);
+1511 |         o.textContent = (i + 1) + '. ' + (ch.title || '未命名章节');
+1512 |         if (ch.id === activeChapterId) o.selected = true;
+1513 |         sel.appendChild(o);
+1514 |       });
+1515 | 
+1516 |       const cur = chapters.find(c => c.id === activeChapterId) || chapters[0];
+1517 |       if (cur) {
+1518 |         var tEl = document.getElementById('chapter-title');
+1519 |         var cEl = document.getElementById('chapter-content');
+1520 |         if (document.activeElement !== tEl) tEl.value = cur.title || '';
+1521 |         if (document.activeElement !== cEl) cEl.value = cur.content || '';
+1522 |         var idxNow = chapters.indexOf(cur) + 1;
+1523 |         var wc = document.getElementById('chapter-word-count');
+1524 |         if (wc) wc.innerText = '字数统计: ' + ((cur.content || '').length) + ' 字 · 共 ' + chapters.length + ' 章 · 第 ' + idxNow + ' 章';
+1525 |       }
+1526 | 
+1527 |       var delBtn = document.querySelector('#tab-story button[onclick*="deleteCurrentChapter"]');
+1528 |       if (delBtn && cur) {
+1529 |         delBtn.innerText = '删除第 ' + (chapters.indexOf(cur) + 1) + ' 章 ✕';
+1530 |       }
+1531 |     }
+1532 | 
+1533 |     function createNewChapter() {
+1534 |       if (!activeCharacter.story) activeCharacter.story = { chapters: [] };
+1535 |       const newId = Date.now();
+1536 |       activeCharacter.story.chapters.push({
+1537 |         id: newId,
+1538 |         title: `第 ${activeCharacter.story.chapters.length + 1} 章`,
+1539 |         content: ''
+1540 |       });
+1541 |       activeChapterId = newId;
+1542 |       renderChaptersUI();
+1543 |       persistAllData(false, false);
+1544 |     }
+1545 | 
+1546 |     function deleteCurrentChapter() {
+1547 |       const chs = activeCharacter.story?.chapters || [];
+1548 |       if (chs.length <= 1) return showToast('至少需要保留一个章节');
+1549 |       var idx = chs.findIndex(c => c.id === activeChapterId);
+1550 |       if (idx < 0) idx = 0;
+1551 |       activeCharacter.story.chapters = chs.filter(c => c.id !== activeChapterId);
+1552 |       var rest = activeCharacter.story.chapters;
+1553 |       var next = rest[Math.min(idx, rest.length - 1)];
+1554 |       activeChapterId = next.id;
+1555 |       renderChaptersUI();
+1556 |       persistAllData(false, false);
+1557 |       showToast('✦ 已删除，接着编辑第 ' + (Math.min(idx, rest.length - 1) + 1) + ' 章');
+1558 |     }
+1559 | 
+1560 |     function onChapterInput() {
+1561 |       const cur = activeCharacter.story?.chapters?.find(c => c.id === activeChapterId);
+1562 |       if (cur) {
+1563 |         cur.title = document.getElementById('chapter-title').value;
+1564 |         cur.content = document.getElementById('chapter-content').value;
+1565 |         document.getElementById('chapter-word-count').innerText = `字数统计: ${cur.content.length} 字`;
+1566 |       }
+1567 |       persistAllData(false, false);
+1568 |     }
+1569 | 
+1570 |     // ============================================================
+1571 |     // 持久化与初始化
+1572 |     // ============================================================
+1573 |     let saveTimeout = null;
+1574 |     function persistAllData(toast = false, immediate = false) {
+1575 |       if (immediate || toast) {
+1576 |         if (saveTimeout) clearTimeout(saveTimeout);
+1577 |         executeSave(toast);
+1578 |         return;
+1579 |       }
+1580 |       if (saveTimeout) clearTimeout(saveTimeout);
+1581 |       saveTimeout = setTimeout(() => executeSave(false), 500);
+1582 |     }
+1583 | 
+1584 |     function executeSave(toast) {
+1585 |       try {
+1586 |         localStorage.setItem('oc_universe_v6', JSON.stringify(universeData));
+1587 |       } catch(e){}
+1588 |       if (window.PolarisRoom && window.PolarisRoom.patchState) {
+1589 |         window.PolarisRoom.patchState({ universe: universeData });
+1590 |         if (window.PolarisRoom.save) window.PolarisRoom.save();
+1591 |       }
+1592 |       if (toast) showToast('✦ 档案与设定已保存');
+1593 |     }
+1594 | 
+1595 |     function loadAllData() {
+1596 |       let loaded = null;
+1597 |       if (window.PolarisRoom && window.PolarisRoom.getState) {
+1598 |         const st = window.PolarisRoom.getState();
+1599 |         if (st && st.universe) loaded = st.universe;
+1600 |       }

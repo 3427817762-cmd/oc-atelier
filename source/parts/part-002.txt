@@ -1,0 +1,400 @@
+0401 | 
+0402 |     /* 内容面板区 */
+0403 |     .tab-content {
+0404 |       display: none;
+0405 |       flex-direction: column;
+0406 |       gap: 16px;
+0407 |     }
+0408 |     .tab-content.active { display: flex; }
+0409 | 
+0410 |     /* 表单与输入框优化：彻底解决挤压与太小问题 */
+0411 |     .attr-box {
+0412 |       display: flex;
+0413 |       flex-direction: column;
+0414 |       gap: 6px;
+0415 |       width: 100%;
+0416 |     }
+0417 |     .attr-label {
+0418 |       font-size: 0.74rem;
+0419 |       font-weight: 600;
+0420 |       color: var(--text-muted);
+0421 |       letter-spacing: 0.04em;
+0422 |       text-transform: uppercase;
+0423 |     }
+0424 |     .form-input {
+0425 |       width: 100%;
+0426 |       padding: 10px 14px;
+0427 |       border-radius: 14px;
+0428 |       border: 1px solid var(--card-border);
+0429 |       background: rgba(255, 255, 255, 0.7);
+0430 |       font-size: 0.85rem;
+0431 |       color: var(--text-main);
+0432 |       outline: none;
+0433 |       box-sizing: border-box;
+0434 |       transition: border-color 0.2s;
+0435 |     }
+0436 |     .form-input:focus {
+0437 |       border-color: var(--accent);
+0438 |       background: #fff;
+0439 |     }
+0440 | 
+0441 |     .bio-area {
+0442 |       width: 100%;
+0443 |       min-height: 110px;
+0444 |       border: 1px solid var(--card-border);
+0445 |       background: rgba(255, 255, 255, 0.65);
+0446 |       border-radius: 16px;
+0447 |       padding: 12px 14px;
+0448 |       font-family: var(--font-sans);
+0449 |       font-size: 0.85rem;
+0450 |       line-height: 1.55;
+0451 |       color: var(--text-main);
+0452 |       outline: none;
+0453 |       resize: vertical;
+0454 |       box-sizing: border-box;
+0455 |     }
+0456 |     .bio-area:focus {
+0457 |       border-color: var(--accent);
+0458 |       background: #fff;
+0459 |     }
+0460 | 
+0461 |     .section-title {
+0462 |       font-family: var(--font-serif);
+0463 |       font-size: 0.96rem;
+0464 |       font-weight: 600;
+0465 |       color: var(--accent);
+0466 |       display: flex;
+0467 |       align-items: center;
+0468 |       justify-content: space-between;
+0469 |     }
+0470 | 
+0471 |     .small-btn {
+0472 |       background: var(--accent);
+0473 |       color: #fff;
+0474 |       border: none;
+0475 |       padding: 6px 14px;
+0476 |       border-radius: 10px;
+0477 |       font-size: 0.78rem;
+0478 |       cursor: pointer;
+0479 |       display: inline-flex;
+0480 |       align-items: center;
+0481 |       gap: 4px;
+0482 |     }
+0483 |     .small-btn:active { transform: scale(0.96); }
+0484 | 
+0485 |     /* ---------------- 真正的智能体中心与对话大舱（全屏沉浸聊天） ---------------- */
+0486 |     .agent-chat-modal {
+0487 |       position: fixed;
+0488 |       top: 0;
+0489 |       left: 0;
+0490 |       width: 100vw;
+0491 |       height: 100vh;
+0492 |       background: rgba(var(--card-bg-base), 0.96);
+0493 |       backdrop-filter: blur(24px);
+0494 |       -webkit-backdrop-filter: blur(24px);
+0495 |       z-index: 2000;
+0496 |       display: none;
+0497 |       flex-direction: column;
+0498 |       justify-content: space-between;
+0499 |     }
+0500 |     .agent-chat-modal.active { display: flex; }
+0501 | 
+0502 |     .chat-modal-header {
+0503 |       display: flex;
+0504 |       justify-content: space-between;
+0505 |       align-items: center;
+0506 |       padding: 14px 18px;
+0507 |       border-bottom: 1px solid var(--card-border);
+0508 |       background: rgba(var(--card-bg-base), 0.85);
+0509 |     }
+0510 |     .chat-target-info {
+0511 |       display: flex;
+0512 |       align-items: center;
+0513 |       gap: 10px;
+0514 |     }
+0515 |     .chat-target-avatar {
+0516 |       width: 36px;
+0517 |       height: 36px;
+0518 |       border-radius: 50%;
+0519 |       object-fit: cover;
+0520 |       border: 1.5px solid var(--accent);
+0521 |     }
+0522 |     .chat-target-name {
+0523 |       font-weight: 600;
+0524 |       font-size: 0.95rem;
+0525 |       color: var(--text-main);
+0526 |     }
+0527 | 
+0528 |     .chat-modal-actions {
+0529 |       display: flex;
+0530 |       align-items: center;
+0531 |       gap: 8px;
+0532 |     }
+0533 | 
+0534 |     /* API 配置展开抽屉（支持真实连通性测试） */
+0535 |     .api-config-drawer {
+0536 |       display: none;
+0537 |       flex-direction: column;
+0538 |       gap: 10px;
+0539 |       padding: 14px 18px;
+0540 |       background: rgba(0,0,0,0.025);
+0541 |       border-bottom: 1px dashed var(--card-border);
+0542 |     }
+0543 |     .api-config-drawer.active { display: flex; }
+0544 | 
+0545 |     .api-status-tag {
+0546 |       font-size: 0.72rem;
+0547 |       padding: 3px 8px;
+0548 |       border-radius: 6px;
+0549 |       background: rgba(0,0,0,0.05);
+0550 |       color: var(--text-muted);
+0551 |     }
+0552 |     .api-status-tag.success {
+0553 |       background: rgba(46, 139, 87, 0.15);
+0554 |       color: #2e8b57;
+0555 |       font-weight: 600;
+0556 |     }
+0557 |     .api-status-tag.error {
+0558 |       background: rgba(196, 77, 77, 0.15);
+0559 |       color: #c44d4d;
+0560 |     }
+0561 | 
+0562 |     /* 聊天消息流 */
+0563 |     .chat-stream-viewport {
+0564 |       flex: 1;
+0565 |       overflow-y: auto;
+0566 |       padding: 16px;
+0567 |       display: flex;
+0568 |       flex-direction: column;
+0569 |       gap: 12px;
+0570 |       -webkit-overflow-scrolling: touch;
+0571 |     }
+0572 | 
+0573 |     .chat-msg-row {
+0574 |       display: flex;
+0575 |       gap: 10px;
+0576 |       align-items: flex-start;
+0577 |       max-width: 86%;
+0578 |     }
+0579 |     .chat-msg-row.user {
+0580 |       align-self: flex-end;
+0581 |       flex-direction: row-reverse;
+0582 |     }
+0583 |     .chat-msg-row.agent {
+0584 |       align-self: flex-start;
+0585 |     }
+0586 |     .chat-msg-avatar {
+0587 |       width: 32px;
+0588 |       height: 32px;
+0589 |       border-radius: 50%;
+0590 |       object-fit: cover;
+0591 |       flex-shrink: 0;
+0592 |       border: 1px solid var(--accent);
+0593 |     }
+0594 |     .chat-bubble-body {
+0595 |       padding: 10px 14px;
+0596 |       border-radius: 16px;
+0597 |       font-size: 0.86rem;
+0598 |       line-height: 1.5;
+0599 |       word-break: break-word;
+0600 |     }
+0601 |     .chat-msg-row.user .chat-bubble-body {
+0602 |       background: var(--accent);
+0603 |       color: #fff;
+0604 |       border-bottom-right-radius: 4px;
+0605 |     }
+0606 |     .chat-msg-row.agent .chat-bubble-body {
+0607 |       background: #fff;
+0608 |       color: var(--text-main);
+0609 |       border: 1px solid var(--card-border);
+0610 |       border-bottom-left-radius: 4px;
+0611 |       box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+0612 |     }
+0613 | 
+0614 |     .chat-bottom-input-bar {
+0615 |       padding: 12px 16px 24px;
+0616 |       border-top: 1px solid var(--card-border);
+0617 |       background: rgba(var(--card-bg-base), 0.95);
+0618 |       display: flex;
+0619 |       gap: 8px;
+0620 |       align-items: center;
+0621 |     }
+0622 |     .chat-main-input {
+0623 |       flex: 1;
+0624 |       padding: 10px 16px;
+0625 |       border-radius: 20px;
+0626 |       border: 1px solid var(--card-border);
+0627 |       background: #fff;
+0628 |       font-size: 0.88rem;
+0629 |       color: var(--text-main);
+0630 |       outline: none;
+0631 |     }
+0632 |     .chat-send-action-btn {
+0633 |       background: var(--accent);
+0634 |       color: #fff;
+0635 |       border: none;
+0636 |       padding: 10px 18px;
+0637 |       border-radius: 20px;
+0638 |       font-size: 0.84rem;
+0639 |       font-weight: 600;
+0640 |       cursor: pointer;
+0641 |     }
+0642 | 
+0643 |     /* ---------------- 羁绊备忘条目流 ---------------- */
+0644 |     .memory-memo-item {
+0645 |       background: rgba(255, 255, 255, 0.55);
+0646 |       border: 1px solid var(--card-border);
+0647 |       border-left: 3px solid var(--accent);
+0648 |       border-radius: 14px;
+0649 |       padding: 12px;
+0650 |       display: flex;
+0651 |       flex-direction: column;
+0652 |       gap: 6px;
+0653 |     }
+0654 |     .memory-memo-header {
+0655 |       display: flex;
+0656 |       justify-content: space-between;
+0657 |       align-items: center;
+0658 |       font-size: 0.72rem;
+0659 |       color: var(--text-muted);
+0660 |     }
+0661 | 
+0662 |     /* ---------------- 画廊网格 ---------------- */
+0663 |     .gallery-grid {
+0664 |       display: grid;
+0665 |       grid-template-columns: repeat(2, 1fr);
+0666 |       gap: 10px;
+0667 |     }
+0668 |     .gallery-item {
+0669 |       position: relative;
+0670 |       border-radius: 14px;
+0671 |       overflow: hidden;
+0672 |       background: var(--accent-soft);
+0673 |       border: 1px solid var(--card-border);
+0674 |       aspect-ratio: 1;
+0675 |       display: flex;
+0676 |       flex-direction: column;
+0677 |     }
+0678 |     .gallery-item img {
+0679 |       width: 100%;
+0680 |       height: 100%;
+0681 |       object-fit: cover;
+0682 |     }
+0683 |     .gallery-item .item-meta {
+0684 |       position: absolute;
+0685 |       bottom: 0;
+0686 |       left: 0;
+0687 |       right: 0;
+0688 |       background: linear-gradient(transparent, rgba(0,0,0,0.65));
+0689 |       color: #fff;
+0690 |       padding: 14px 8px 6px;
+0691 |       font-size: 0.7rem;
+0692 |       display: flex;
+0693 |       justify-content: space-between;
+0694 |       align-items: center;
+0695 |     }
+0696 |     .add-artwork-box {
+0697 |       border: 1px dashed var(--card-border);
+0698 |       border-radius: 14px;
+0699 |       aspect-ratio: 1;
+0700 |       display: flex;
+0701 |       flex-direction: column;
+0702 |       align-items: center;
+0703 |       justify-content: center;
+0704 |       gap: 6px;
+0705 |       color: var(--accent);
+0706 |       font-size: 0.78rem;
+0707 |       cursor: pointer;
+0708 |       background: rgba(255, 255, 255, 0.2);
+0709 |     }
+0710 | 
+0711 |     /* ---------------- 时间轴与多章节 ---------------- */
+0712 |     .timeline-container {
+0713 |       position: relative;
+0714 |       padding-left: 20px;
+0715 |       display: flex;
+0716 |       flex-direction: column;
+0717 |       gap: 14px;
+0718 |     }
+0719 |     .timeline-container::before {
+0720 |       content: '';
+0721 |       position: absolute;
+0722 |       left: 6px;
+0723 |       top: 6px;
+0724 |       bottom: 6px;
+0725 |       width: 2px;
+0726 |       background: var(--card-border);
+0727 |       border-radius: 1px;
+0728 |     }
+0729 |     .timeline-node {
+0730 |       position: relative;
+0731 |       display: flex;
+0732 |       flex-direction: column;
+0733 |       gap: 4px;
+0734 |       background: rgba(255, 255, 255, 0.45);
+0735 |       border: 1px solid var(--card-border);
+0736 |       border-radius: 14px;
+0737 |       padding: 10px 12px;
+0738 |     }
+0739 |     .timeline-node::before {
+0740 |       content: '';
+0741 |       position: absolute;
+0742 |       left: -18px;
+0743 |       top: 14px;
+0744 |       width: 8px;
+0745 |       height: 8px;
+0746 |       border-radius: 50%;
+0747 |       background: var(--accent);
+0748 |       box-shadow: 0 0 0 3px rgba(var(--card-bg-base), 0.9);
+0749 |     }
+0750 | 
+0751 |     .chapter-list-bar {
+0752 |       display: flex;
+0753 |       gap: 8px;
+0754 |       overflow-x: auto;
+0755 |       scrollbar-width: none;
+0756 |       padding: 2px 0 6px;
+0757 |     }
+0758 |     .chapter-list-bar::-webkit-scrollbar { display: none; }
+0759 |     .chapter-pill-item {
+0760 |       flex-shrink: 0;
+0761 |       padding: 6px 14px;
+0762 |       border-radius: 12px;
+0763 |       font-size: 0.78rem;
+0764 |       border: 1px solid var(--card-border);
+0765 |       background: rgba(255, 255, 255, 0.5);
+0766 |       color: var(--text-muted);
+0767 |       cursor: pointer;
+0768 |     }
+0769 |     .chapter-pill-item.active {
+0770 |       background: var(--accent);
+0771 |       color: #fff;
+0772 |       border-color: var(--accent);
+0773 |     }
+0774 | 
+0775 |     /* 提示 Toast */
+0776 |     .toast {
+0777 |       position: fixed;
+0778 |       bottom: 24px;
+0779 |       background: rgba(0, 0, 0, 0.78);
+0780 |       color: #fff;
+0781 |       padding: 8px 18px;
+0782 |       border-radius: 20px;
+0783 |       font-size: 0.8rem;
+0784 |       backdrop-filter: blur(8px);
+0785 |       opacity: 0;
+0786 |       pointer-events: none;
+0787 |       transition: opacity 0.3s;
+0788 |       z-index: 9999;
+0789 |     }
+0790 |     .toast.show { opacity: 1; }
+0791 |   </style>
+0792 | </head>
+0793 | <body>
+0794 | 
+0795 |   <!-- 全景壁纸与防花遮罩 -->
+0796 |   <div class="global-wallpaper" id="global-wallpaper"></div>
+0797 |   <div class="global-scrim" id="global-scrim"></div>
+0798 | 
+0799 |   <!-- 侧边导航遮罩与抽屉（微信/慧慧云规范） -->
+0800 |   <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>

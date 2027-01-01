@@ -1,0 +1,400 @@
+4401 |       } else {
+4402 |         history.forEach(function (msg, idx) {
+4403 |           var row = document.createElement("div");
+4404 |           row.className = "chat-msg-row " + msg.role;
+4405 |           if (msg.role === "agent") {
+4406 |             var img = document.createElement("img");
+4407 |             img.className = "chat-msg-avatar";
+4408 |             paintAvatar(img, activeCharacter);
+4409 |             row.appendChild(img);
+4410 |           }
+4411 |           var wrap = document.createElement("div");
+4412 |           wrap.style.cssText = "display:flex;flex-direction:column;max-width:78%;";
+4413 |           var bubble = document.createElement("div");
+4414 |           bubble.className = "chat-bubble-body";
+4415 |           bubble.innerText = msg.text;
+4416 |           wrap.appendChild(bubble);
+4417 | 
+4418 |           var acts = document.createElement("div");
+4419 |           acts.className = "msg-actions";
+4420 |           var mk = function (label, fn) {
+4421 |             var sp = document.createElement("span");
+4422 |             sp.innerText = label;
+4423 |             sp.onclick = function (e) { e.stopPropagation(); fn(); };
+4424 |             acts.appendChild(sp);
+4425 |           };
+4426 |           mk("复制", function () { msgExerciseCopy(msg.text); });
+4427 |           mk("引用", function () { msgExerciseQuote(msg.text); });
+4428 |           mk("编辑", function () { msgExerciseEdit(idx, bubble, msg); });
+4429 |           mk("选择", function () { msgExerciseSelect(bubble); });
+4430 |           mk("删除", function () { msgExerciseDelete(idx); });
+4431 |           if (msg.role === "agent" && idx === history.length - 1) {
+4432 |             mk("重新生成", function () { msgExerciseRegenerate(); });
+4433 |           }
+4434 |           wrap.appendChild(acts);
+4435 |           row.appendChild(wrap);
+4436 |           stream.appendChild(row);
+4437 |         });
+4438 |       }
+4439 | 
+4440 |       // 关闭按钮放大
+4441 |       var btns = document.querySelectorAll(".chat-modal-actions button");
+4442 |       Array.prototype.forEach.call(btns, function (b) {
+4443 |         if ((b.getAttribute("onclick") || "").indexOf("closeChatModal") >= 0) {
+4444 |           b.style.cssText = "font-size:.92rem;padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.08);color:var(--text-main);font-weight:600;";
+4445 |           b.innerText = "✕ 关闭";
+4446 |         }
+4447 |       });
+4448 |       stream.scrollTop = stream.scrollHeight;
+4449 |     }
+4450 | 
+4451 |     // ============================================================
+4452 |     // V7：番茄钟整页重做（全屏背景 + 大圆环 + 底部工具 + 设置弹层）
+4453 |     // ============================================================
+4454 |     function injectPomoV7Styles() {
+4455 |       if (document.getElementById("atelier-pomo-v7")) return;
+4456 |       var s = document.createElement("style");
+4457 |       s.id = "atelier-pomo-v7";
+4458 |       s.textContent = [
+4459 |         ".container.pomo-full{margin:0;padding:0;max-width:none;width:100%;}",
+4460 |         ".pm-stage{position:fixed;top:0;left:0;right:0;bottom:0;z-index:60;display:flex;background:linear-gradient(160deg,#8aa0b8,#4d6579);}",
+4461 |         ".pm-exit{position:absolute;top:16px;left:16px;z-index:5;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.28);color:#fff;font-size:1.05rem;cursor:pointer;display:flex;align-items:center;justify-content:center;}",
+4462 |         ".pm-backdrop{position:absolute;inset:0;background-size:cover;background-position:center;transition:background-image .35s;}",
+4463 |         ".pm-veil{position:absolute;inset:0;background:linear-gradient(180deg,rgba(16,22,30,.30),rgba(16,22,30,.44) 52%,rgba(16,22,30,.68));}",
+4464 |         ".pm-content{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:22px 18px 18px;color:#fff;}",
+4465 |         ".pm-quote{font-family:var(--font-serif);font-style:italic;font-size:.84rem;line-height:1.85;text-align:center;max-width:92%;min-height:3.4em;color:#fff;opacity:.95;text-shadow:0 1px 6px rgba(0,0,0,.55);}",
+4466 |         ".pm-ring-wrap{position:relative;width:236px;height:236px;display:flex;align-items:center;justify-content:center;}",
+4467 |         ".pm-ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);}",
+4468 |         ".pm-ring-track{fill:none;stroke:rgba(255,255,255,.26);stroke-width:2.6;}",
+4469 |         ".pm-ring-prog{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;transition:stroke-dashoffset .35s linear;}",
+4470 |         ".pm-center{display:flex;flex-direction:column;align-items:center;gap:8px;}",
+4471 |         ".pm-avatar{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.8);background:#eee;}",
+4472 |         ".pm-time{font-size:2.7rem;font-weight:600;letter-spacing:1px;line-height:1;font-variant-numeric:tabular-nums;}",
+4473 |         ".pm-phase{font-size:.76rem;opacity:.86;}",
+4474 |         ".pm-controls{display:flex;gap:12px;align-items:center;}",
+4475 |         ".pm-primary{padding:13px 44px;border-radius:999px;border:none;background:#fff;color:#2b3a50;font-size:.92rem;font-weight:600;letter-spacing:1px;cursor:pointer;}",
+4476 |         ".pm-ghost{padding:13px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:#fff;font-size:.84rem;cursor:pointer;}",
+4477 |         ".pm-stats{font-size:.72rem;color:rgba(255,255,255,.82);}",
+4478 |         ".pm-toolbar{display:flex;gap:10px;}",
+4479 |         ".pm-tool{padding:8px 15px;border-radius:999px;border:1px solid rgba(255,255,255,.26);background:rgba(255,255,255,.12);color:#fff;font-size:.74rem;cursor:pointer;}",
+4480 |         "#pomo-sheet{position:fixed;left:0;right:0;bottom:0;z-index:9997;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.2);max-height:82vh;overflow:auto;padding:8px 18px 28px;display:none;}",
+4481 |         "#pomo-sheet.on{display:block;}",
+4482 |         ".pomo-sheet-mask{position:fixed;inset:0;z-index:9996;background:rgba(0,0,0,.4);display:none;}",
+4483 |         ".pomo-sheet-mask.on{display:block;}",
+4484 |         ".sheet-head{display:flex;align-items:center;justify-content:space-between;padding:10px 2px 14px;}",
+4485 |         ".sheet-title{font-weight:600;font-size:.95rem;}",
+4486 |         ".sheet-x{font-size:1rem;color:#777;cursor:pointer;padding:4px 8px;}",
+4487 |         ".sheet-row{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;}",
+4488 |         ".sheet-label{font-size:.76rem;color:#3f4557;font-weight:600;}",
+4489 |         ".sheet-chip{flex-shrink:0;font-size:.76rem;padding:7px 13px;border-radius:999px;background:rgba(0,0,0,.05);color:#444;cursor:pointer;}",
+4490 |         ".sheet-chip.active{background:var(--accent);color:#fff;}",
+4491 |         ".pomo-bg-picker{display:flex;gap:8px;flex-wrap:wrap;padding-top:6px;}"
+4492 |       ].join("\n");
+4493 |       document.head.appendChild(s);
+4494 |     }
+4495 | 
+4496 |     function ensurePomoSheet() {
+4497 |       if (document.getElementById("pomo-sheet")) return;
+4498 |       var mask = document.createElement("div");
+4499 |       mask.className = "pomo-sheet-mask";
+4500 |       mask.id = "pomo-sheet-mask";
+4501 |       mask.onclick = closePomoSheet;
+4502 |       document.body.appendChild(mask);
+4503 | 
+4504 |       var sh = document.createElement("div");
+4505 |       sh.id = "pomo-sheet";
+4506 |       sh.innerHTML = "<div class=\"sheet-head\"><span class=\"sheet-title\">专注设置</span><span class=\"sheet-x\" id=\"pomo-sheet-close\">✕</span></div>"
+4507 |         + "<div class=\"sheet-row\"><span class=\"sheet-label\">陪伴角色</span><select class=\"form-input\" id=\"pomo-char-select\" style=\"font-size:.82rem;\"></select></div>"
+4508 |         + "<div class=\"sheet-row\"><span class=\"sheet-label\">专注时长</span><div class=\"pomo-chips\" id=\"pomo-duration-chips\">"
+4509 |         + "<div class=\"sheet-chip\" data-sec=\"900\">15 分钟</div>"
+4510 |         + "<div class=\"sheet-chip active\" data-sec=\"1500\">25 分钟</div>"
+4511 |         + "<div class=\"sheet-chip\" data-sec=\"2700\">45 分钟</div>"
+4512 |         + "<div class=\"sheet-chip\" data-sec=\"300\">5 分钟休息</div>"
+4513 |         + "</div></div>"
+4514 |         + "<div class=\"sheet-row\"><span class=\"sheet-label\">自定义时长（分钟）</span>"
+4515 |         + "<div style=\"display:flex;gap:8px;\"><input type=\"number\" min=\"1\" max=\"180\" class=\"form-input\" id=\"pomo-minutes\" style=\"flex:1;font-size:.82rem;\" placeholder=\"1–180\"><button class=\"small-btn\" id=\"pomo-apply-min\" style=\"font-size:.78rem;\">应用</button></div></div>"
+4516 |         + "<div class=\"sheet-row\"><span class=\"sheet-label\">陪伴背景（来自画廊）</span>"
+4517 |         + "<div style=\"display:flex;gap:8px;\"><button class=\"small-btn\" id=\"pomo-bg-random\" style=\"font-size:.76rem;\">🎲 随机一张</button></div>"
+4518 |         + "<div class=\"pomo-bg-picker\" id=\"pomo-bg-picker\"></div></div>"
+4519 |         + "<div class=\"sheet-row\"><span class=\"sheet-label\">台词（留空用随角色生成的默认）</span>"
+4520 |         + "<input type=\"text\" class=\"form-input\" id=\"pomo-line-start\" placeholder=\"开始时说…\" style=\"font-size:.78rem;\">"
+4521 |         + "<input type=\"text\" class=\"form-input\" id=\"pomo-line-mid\" placeholder=\"过半时说…\" style=\"font-size:.78rem;\">"
+4522 |         + "<input type=\"text\" class=\"form-input\" id=\"pomo-line-near\" placeholder=\"最后一分钟说…\" style=\"font-size:.78rem;\">"
+4523 |         + "<input type=\"text\" class=\"form-input\" id=\"pomo-line-done\" placeholder=\"完成时说…\" style=\"font-size:.78rem;\">"
+4524 |         + "</div>";
+4525 |       document.body.appendChild(sh);
+4526 |       document.getElementById("pomo-sheet-close").onclick = closePomoSheet;
+4527 | 
+4528 |       // 角色翻牌
+4529 |       document.getElementById("pomo-char-select").onchange = function () {
+4530 |         var id = this.value;
+4531 |         universeData.activeId = id;
+4532 |         activeCharacter = universeData.characters.filter(function (c) { return c.id === id; })[0] || universeData.characters[0];
+4533 |         activeChapterId = activeCharacter.story.chapters[0].id;
+4534 |         var av = document.getElementById("pomo-avatar");
+4535 |         if (av) av.removeAttribute("data-painted");
+4536 |         refreshAllUI();
+4537 |         persistAllData(false, true);
+4538 |         showToast("✦ 现在是 " + activeCharacter.name + " 陪着你");
+4539 |       };
+4540 | 
+4541 |       // 时长 chips
+4542 |       var chips = document.querySelectorAll("#pomo-duration-chips .sheet-chip");
+4543 |       Array.prototype.forEach.call(chips, function (c) {
+4544 |         c.onclick = function () {
+4545 |           if (pomo.running) return showToast("专注中，先暂停再改时长");
+4546 |           Array.prototype.forEach.call(chips, function (x) { x.classList.remove("active"); });
+4547 |           c.classList.add("active");
+4548 |           var sec = parseInt(c.getAttribute("data-sec"), 10);
+4549 |           pomo.total = sec; pomo.sec = sec;
+4550 |           pomo.mode = sec === 300 ? "break" : "focus";
+4551 |           if (sec !== 300) { pomoCfg().focus = Math.round(sec / 60); }
+4552 |           persistAllData(false, false);
+4553 |           pomoRefreshUi();
+4554 |         };
+4555 |       });
+4556 | 
+4557 |       // 自定义分钟
+4558 |       document.getElementById("pomo-apply-min").onclick = function () {
+4559 |         var v = parseInt(document.getElementById("pomo-minutes").value, 10);
+4560 |         if (!v || v < 1 || v > 180) return showToast("填 1 到 180 之间的分钟数");
+4561 |         var cfgP = pomoCfg();
+4562 |         cfgP.focus = v;
+4563 |         if (!pomo.running) { pomo.total = v * 60; pomo.sec = v * 60; pomo.mode = "focus"; }
+4564 |         Array.prototype.forEach.call(chips, function (x) {
+4565 |           x.classList.toggle("active", parseInt(x.getAttribute("data-sec"), 10) === v * 60);
+4566 |         });
+4567 |         persistAllData(false, true);
+4568 |         pomoRefreshUi();
+4569 |         showToast("✦ 专注时长设为 " + v + " 分钟");
+4570 |       };
+4571 | 
+4572 |       // 台词
+4573 |       ["start", "mid", "near", "done"].forEach(function (k) {
+4574 |         var el = document.getElementById("pomo-line-" + k);
+4575 |         el.oninput = function () {
+4576 |           pomoCfg().lines[k] = el.value;
+4577 |           persistAllData(false, false);
+4578 |         };
+4579 |       });
+4580 | 
+4581 |       // 随机背景
+4582 |       document.getElementById("pomo-bg-random").onclick = function () {
+4583 |         var g = (activeCharacter.gallery || []).filter(function (it) { return it && it.src; });
+4584 |         if (!g.length) return showToast("画廊还是空的，先去上传几张图");
+4585 |         var pick = g[Math.floor(Math.random() * g.length)];
+4586 |         activeCharacter.pomoBg = pick.id;
+4587 |         persistAllData(false, true);
+4588 |         applyPomodoroBackdrop();
+4589 |         pomoPickBackground();
+4590 |         showToast("✦ 换了一张背景");
+4591 |       };
+4592 |     }
+4593 | 
+4594 |     function pmEl(tag, cls, text) {
+4595 |       var e = document.createElement(tag);
+4596 |       if (cls) e.className = cls;
+4597 |       if (text != null) e.innerText = text;
+4598 |       return e;
+4599 |     }
+4600 | 
+4601 |     function openPomoSheet(focusBg) {
+4602 |       try {
+4603 |         var old = document.getElementById("pomo-sheet");
+4604 |         if (old) old.remove();
+4605 |         var oldMask = document.getElementById("pomo-sheet-mask");
+4606 |         if (oldMask) oldMask.remove();
+4607 |         injectPomoV7Styles();
+4608 | 
+4609 |         var mask = pmEl("div", "pomo-sheet-mask");
+4610 |         mask.id = "pomo-sheet-mask";
+4611 |         mask.onclick = closePomoSheet;
+4612 |         document.body.appendChild(mask);
+4613 | 
+4614 |         var sh = pmEl("div");
+4615 |         sh.id = "pomo-sheet";
+4616 | 
+4617 |         var head = pmEl("div", "sheet-head");
+4618 |         var titleEl = pmEl("span", "sheet-title", focusBg ? "陪伴背景" : "专注设置");
+4619 |         head.appendChild(titleEl);
+4620 |         var x = pmEl("span", "sheet-x", "✕");
+4621 |         x.onclick = closePomoSheet;
+4622 |         head.appendChild(x);
+4623 |         sh.appendChild(head);
+4624 | 
+4625 |         // 陪伴角色
+4626 |         var row1 = pmEl("div", "sheet-row");
+4627 |         row1.id = "pm-row-char";
+4628 |         row1.appendChild(pmEl("span", "sheet-label", "陪伴角色"));
+4629 |         var sel = pmEl("select", "form-input");
+4630 |         sel.style.fontSize = ".82rem";
+4631 |         universeData.characters.forEach(function (c) {
+4632 |           var o = document.createElement("option");
+4633 |           o.value = c.id;
+4634 |           o.textContent = c.name || "未命名";
+4635 |           if (c.id === universeData.activeId) o.selected = true;
+4636 |           sel.appendChild(o);
+4637 |         });
+4638 |         sel.onchange = function () {
+4639 |           var id = sel.value;
+4640 |           universeData.activeId = id;
+4641 |           activeCharacter = universeData.characters.filter(function (c) { return c.id === id; })[0] || universeData.characters[0];
+4642 |           activeChapterId = activeCharacter.story.chapters[0].id;
+4643 |           var av = document.getElementById("pomo-avatar");
+4644 |           if (av) av.removeAttribute("data-painted");
+4645 |           refreshAllUI();
+4646 |           persistAllData(false, true);
+4647 |           openPomoSheet();
+4648 |           showToast("✦ 现在是 " + activeCharacter.name + " 陪着你");
+4649 |         };
+4650 |         row1.appendChild(sel);
+4651 |         sh.appendChild(row1);
+4652 | 
+4653 |         // 专注时长
+4654 |         var row2 = pmEl("div", "sheet-row");
+4655 |         row2.id = "pm-row-time";
+4656 |         row2.appendChild(pmEl("span", "sheet-label", "专注时长"));
+4657 |         var chipsBox = pmEl("div");
+4658 |         chipsBox.style.cssText = "display:flex;gap:7px;flex-wrap:wrap;";
+4659 |         var cfgP = pomoCfg();
+4660 |         var opts = [[900, "15 分钟"], [1500, "25 分钟"], [2700, "45 分钟"], [300, "5 分钟休息"]];
+4661 |         opts.forEach(function (pair) {
+4662 |           var chip = pmEl("div", "sheet-chip", pair[1]);
+4663 |           chip.setAttribute("data-sec", String(pair[0]));
+4664 |           if (pair[0] === (cfgP.focus || 25) * 60) chip.classList.add("active");
+4665 |           chip.onclick = function () {
+4666 |             if (pomo.running) return showToast("专注中，先暂停再改时长");
+4667 |             Array.prototype.forEach.call(chipsBox.children, function (c2) { c2.classList.remove("active"); });
+4668 |             chip.classList.add("active");
+4669 |             pomo.total = pair[0];
+4670 |             pomo.sec = pair[0];
+4671 |             pomo.mode = pair[0] === 300 ? "break" : "focus";
+4672 |             if (pair[0] !== 300) pomoCfg().focus = Math.round(pair[0] / 60);
+4673 |             persistAllData(false, false);
+4674 |             pomoRefreshUi();
+4675 |           };
+4676 |           chipsBox.appendChild(chip);
+4677 |         });
+4678 |         row2.appendChild(chipsBox);
+4679 | 
+4680 |         var customRow = pmEl("div");
+4681 |         customRow.style.cssText = "display:flex;gap:8px;margin-top:8px;";
+4682 |         var num = pmEl("input", "form-input");
+4683 |         num.type = "number";
+4684 |         num.min = "1"; num.max = "180";
+4685 |         num.value = String(cfgP.focus || 25);
+4686 |         num.style.cssText = "flex:1;font-size:.82rem;";
+4687 |         var applyBtn = pmEl("button", "small-btn", "应用");
+4688 |         applyBtn.style.fontSize = ".78rem";
+4689 |         applyBtn.onclick = function () {
+4690 |           var v = parseInt(num.value, 10);
+4691 |           if (!v || v < 1 || v > 180) return showToast("填 1 到 180 之间的分钟数");
+4692 |           pomoCfg().focus = v;
+4693 |           if (!pomo.running) { pomo.total = v * 60; pomo.sec = v * 60; pomo.mode = "focus"; }
+4694 |           persistAllData(false, true);
+4695 |           pomoRefreshUi();
+4696 |           openPomoSheet();
+4697 |           showToast("✦ 专注时长设为 " + v + " 分钟");
+4698 |         };
+4699 |         customRow.appendChild(num);
+4700 |         customRow.appendChild(applyBtn);
+4701 |         row2.appendChild(customRow);
+4702 |         sh.appendChild(row2);
+4703 | 
+4704 |         // 背景
+4705 |         var row3 = pmEl("div", "sheet-row");
+4706 |         row3.appendChild(pmEl("span", "sheet-label", "陪伴背景"));
+4707 |         row3.appendChild(pmEl("div", "", "可以是立绘，也可以是纯风景壁纸。")).style.cssText = "font-size:.7rem;color:#6b7183;margin-top:-4px;";
+4708 |         var bgBar = pmEl("div");
+4709 |         bgBar.style.cssText = "display:flex;gap:8px;";
+4710 |         var rnd = pmEl("button", "small-btn", "🎲 随机一张");
+4711 |         rnd.style.fontSize = ".76rem";
+4712 |         rnd.onclick = function () {
+4713 |           var g = (activeCharacter.gallery || []).filter(function (it) { return it && it.src; });
+4714 |           if (!g.length) return showToast("画廊还是空的，先去上传几张图");
+4715 |           activeCharacter.pomoBg = g[Math.floor(Math.random() * g.length)].id;
+4716 |           persistAllData(false, true);
+4717 |           applyPomodoroBackdrop();
+4718 |           openPomoSheet();
+4719 |           showToast("✦ 换了一张背景");
+4720 |         };
+4721 |         bgBar.appendChild(rnd);
+4722 |         var none = pmEl("button", "small-btn", "用纯色");
+4723 |         none.style.cssText = "font-size:.76rem;background:rgba(0,0,0,.06);color:var(--text-main);";
+4724 |         none.onclick = function () {
+4725 |           activeCharacter.pomoBg = null;
+4726 |           activeCharacter.pomoNoBg = true;
+4727 |           persistAllData(false, true);
+4728 |           applyPomodoroBackdrop();
+4729 |           openPomoSheet();
+4730 |         };
+4731 |         bgBar.appendChild(none);
+4732 | 
+4733 |         var pickPhoto = pmEl("button", "small-btn", "🖼 从相册选");
+4734 |         pickPhoto.style.fontSize = ".76rem";
+4735 |         var photoInput = document.createElement("input");
+4736 |         photoInput.type = "file";
+4737 |         photoInput.accept = "image/*";
+4738 |         photoInput.style.display = "none";
+4739 |         photoInput.onchange = async function () {
+4740 |           var f = photoInput.files && photoInput.files[0];
+4741 |           if (!f) return;
+4742 |           try {
+4743 |             var dataUrl = await compressImage(f, 1400);
+4744 |             activeCharacter.pomoBgCustom = dataUrl;
+4745 |             activeCharacter.pomoNoBg = false;
+4746 |             persistAllData(false, true);
+4747 |             applyPomodoroBackdrop();
+4748 |             openPomoSheet();
+4749 |             showToast("✦ 已换成你自己选的图");
+4750 |           } catch (e) {
+4751 |             showToast("这张图读不出来：" + e.message);
+4752 |           }
+4753 |         };
+4754 |         pickPhoto.onclick = function () { photoInput.click(); };
+4755 |         bgBar.appendChild(pickPhoto);
+4756 |         row3.appendChild(bgBar);
+4757 |         row3.appendChild(photoInput);
+4758 | 
+4759 |         if (activeCharacter.pomoBgCustom) {
+4760 |           var cw = pmEl("div");
+4761 |           cw.style.cssText = "display:flex;align-items:center;gap:10px;margin-top:8px;";
+4762 |           var cimg = document.createElement("img");
+4763 |           cimg.src = activeCharacter.pomoBgCustom;
+4764 |           cimg.style.cssText = "width:58px;height:58px;border-radius:12px;object-fit:cover;border:2px solid var(--accent);";
+4765 |           cw.appendChild(cimg);
+4766 |           var ctip = pmEl("div", "", "正在使用你从相册选的图");
+4767 |           ctip.style.cssText = "font-size:.72rem;color:#5b6072;";
+4768 |           cw.appendChild(ctip);
+4769 |           row3.appendChild(cw);
+4770 |         }
+4771 | 
+4772 |         var picker = pmEl("div", "pomo-bg-picker");
+4773 |         picker.id = "pomo-bg-picker";
+4774 |         var gallery = (activeCharacter.gallery || []).filter(function (it) { return it && it.src; });
+4775 |         if (!gallery.length) {
+4776 |           picker.appendChild(pmEl("div", "", "画廊还是空的。先去「专属画廊稿件」上传几张图，再回来挑一张。"));
+4777 |         } else {
+4778 |           var curSrc = activeCharacter.pomoNoBg ? "" : pomoBackdropSrc();
+4779 |           gallery.forEach(function (it) {
+4780 |             var cell = pmEl("div");
+4781 |             cell.style.cssText = "width:58px;height:58px;border-radius:12px;overflow:hidden;cursor:pointer;border:2px solid " + (curSrc === it.src ? "var(--accent)" : "transparent") + ";";
+4782 |             var im = document.createElement("img");
+4783 |             im.src = it.src;
+4784 |             im.style.cssText = "width:100%;height:100%;object-fit:cover;";
+4785 |             cell.appendChild(im);
+4786 |             cell.onclick = function () {
+4787 |               activeCharacter.pomoBg = it.id;
+4788 |               activeCharacter.pomoNoBg = false;
+4789 |               activeCharacter.pomoBgCustom = "";
+4790 |               persistAllData(false, true);
+4791 |               applyPomodoroBackdrop();
+4792 |               openPomoSheet();
+4793 |             };
+4794 |             picker.appendChild(cell);
+4795 |           });
+4796 |         }
+4797 |         row3.appendChild(picker);
+4798 |         sh.appendChild(row3);
+4799 | 
+4800 |         // 台词
